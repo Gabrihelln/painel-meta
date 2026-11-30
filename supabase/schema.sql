@@ -97,6 +97,43 @@ create table if not exists product_pages (
 alter table pages enable row level security;
 alter table product_pages enable row level security;
 
+-- Atualização (nov/2026): minerador de ofertas. Seguro rodar mais de uma vez.
+-- Ofertas enviadas pelo minerador (no PC) ao fim de cada rodada.
+create table if not exists minerador_ofertas (
+  id             text primary key,             -- id da oferta no minerador
+  nota           integer not null default 0,
+  faixa          text,
+  anunciante     text,
+  page_id        text,
+  dias           integer,
+  anuncios       integer,
+  dados          jsonb not null,               -- oferta completa, com a análise
+  primeira_vez   timestamptz,
+  atualizado_em  timestamptz not null default now()
+);
+-- Suas marcações no painel. O modelador lê só as "potencial".
+create table if not exists minerador_marcacoes (
+  oferta_id      text primary key,
+  status         text not null check (status in ('potencial', 'modelada', 'descartada')),
+  atualizado_em  timestamptz not null default now()
+);
+-- Anunciantes bloqueados no painel (esconde todas as ofertas deles).
+create table if not exists minerador_bloqueios (
+  page_id        text primary key,
+  anunciante     text,
+  atualizado_em  timestamptz not null default now()
+);
+-- Informações da última rodada enviada (linha única).
+create table if not exists minerador_meta (
+  id             integer primary key default 1 check (id = 1),
+  ultima_rodada  jsonb,
+  enviado_em     timestamptz
+);
+alter table minerador_ofertas enable row level security;
+alter table minerador_marcacoes enable row level security;
+alter table minerador_bloqueios enable row level security;
+alter table minerador_meta enable row level security;
+
 -- Segurança: o painel acessa o banco só pelo servidor (service role).
 -- Bloqueia qualquer acesso público pela chave anon.
 alter table sales enable row level security;

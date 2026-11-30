@@ -270,3 +270,28 @@ input[type="date"] {
 .help-box .pill { margin: 0 2px; }
 .hint { font-size: 12px; color: var(--text-3); line-height: 1.5; }
 .hint b { color: var(--text-2); font-weight: 600; }
+
+/* minerador */
+.oferta { display: flex; flex-direction: column; gap: 6px; }
+.oferta.apagada { opacity: 0.7; }
+.oferta.feita { box-shadow: inset 4px 0 0 var(--bar-pos); }
+.oferta-top { display: flex; gap: 12px; align-items: flex-start; }
+.oferta-nome { font-weight: 600; font-size: 15px; }
+.nota { flex: 0 0 64px; height: 64px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.nota b { font-size: 22px; line-height: 1; }
+.nota span { font-size: 10.5px; margin-top: 3px; text-align: center; }
+.nota.green { background: var(--green-bg); color: var(--green); }
+.nota.blue { background: var(--blue-bg); color: var(--blue); }
+.nota.amber { background: var(--amber-bg); color: var(--amber); }
+.nota.gray { background: var(--gray-bg); color: var(--text-2); }
+.oferta-acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.oferta-acoes .btn { font-size: 12.5px; padding: 5px 10px; }
+.oferta-detalhe { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 10px; font-size: 13.5px; display: flex; flex-direction: column; gap: 6px; }
+.oferta-detalhe h3 { font-size: 13.5px; margin: 8px 0 0; }
+.oferta-detalhe ul { margin: 0; padding-left: 18px; }
+.mlinks { display: flex; gap: 12px; flex-wrap: wrap; }
+.mlink { color: var(--blue); text-decoration: underline; font-size: 13px; }
+@media (max-width: 700px) {
+  .nota { flex-basis: 52px; height: 52px; }
+  .nota b { font-size: 18px; }
+}

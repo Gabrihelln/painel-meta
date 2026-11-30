@@ -9,6 +9,7 @@ const ITEMS = [
   { href: "/criativos", label: "Criativos" },
   { href: "/paginas", label: "Páginas" },
   { href: "/vendas", label: "Vendas" },
+  { href: "/minerador", label: "Minerador" },
   { href: "/configuracoes", label: "Configurações" },
 ];
 
@@ -26,7 +27,7 @@ export default function Nav() {
     <nav className="nav">
       {ITEMS.map((it) => {
         const on = it.href === "/" ? path === "/" : path.startsWith(it.href);
-        const href = qs && it.href !== "/configuracoes" ? `${it.href}?${qs}` : it.href;
+        const href = qs && it.href !== "/configuracoes" && it.href !== "/minerador" ? `${it.href}?${qs}` : it.href;
         return (
           <Link key={it.href} href={href} className={on ? "on" : ""}>
             {it.label}
