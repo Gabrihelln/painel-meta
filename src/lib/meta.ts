@@ -6,7 +6,12 @@ import { extractCreativeLink } from "./pages";
 const INSIGHT_FIELDS = [
   "account_id", "campaign_id", "campaign_name", "adset_id", "adset_name", "ad_id", "ad_name",
   "spend", "impressions", "reach", "inline_link_clicks", "actions", "video_thruplay_watched_actions",
+  "video_p25_watched_actions", "video_p50_watched_actions", "video_p75_watched_actions", "video_p100_watched_actions",
+  "video_play_actions", "video_avg_time_watched_actions",
 ].join(",");
+
+/** Campos dos últimos 7 dias por anúncio (frequência e rankings não podem ser somados por dia). */
+const STATS_7D_FIELDS = "ad_id,reach,frequency,quality_ranking,engagement_rate_ranking,conversion_rate_ranking";
 
 function actionValue(list: any[] | undefined, types: string[]): number {
   if (!Array.isArray(list)) return 0;
@@ -38,6 +43,13 @@ export function parseInsightRow(r: any): AdInsight {
     ]),
     video_3s_views: actionValue(r.actions, ["video_view"]),
     thruplays: actionValue(r.video_thruplay_watched_actions, ["video_view"]),
+    video_p25: actionValue(r.video_p25_watched_actions, ["video_view"]),
+    video_p50: actionValue(r.video_p50_watched_actions, ["video_view"]),
+    video_p75: actionValue(r.video_p75_watched_actions, ["video_view"]),
+    video_p100: actionValue(r.video_p100_watched_actions, ["video_view"]),
+    video_plays: actionValue(r.video_play_actions, ["video_view"]),
+    video_avg_time: Number((r.video_avg_time_watched_actions ?? []).find((a: any) => a?.action_type === "video_view")?.value) || 0,
+    meta_purchases: actionValue(r.actions, ["omni_purchase", "purchase", "offsite_conversion.fb_pixel_purchase"]),
   };
 }
 
@@ -147,6 +159,35 @@ export async function fetchAds(cfg: MetaConfig): Promise<AdInfo[]> {
       data = await getAllPages(url(BASIC), cfg.token);
     }
     out.push(...data.map(parseAdRow));
+  }
+  return out;
+}
+
+export interface AdStats7d {
+  reach_7d: number | null;
+  frequency_7d: number | null;
+  quality_ranking: string | null;
+  engagement_ranking: string | null;
+  conversion_ranking: string | null;
+}
+
+/** Alcance, frequência e rankings dos últimos 7 dias, por anúncio. */
+export async function fetchStats7d(cfg: MetaConfig): Promise<Map<string, AdStats7d>> {
+  const out = new Map<string, AdStats7d>();
+  for (const acc of cfg.accounts) {
+    const params = new URLSearchParams({
+      level: "ad", fields: STATS_7D_FIELDS, date_preset: "last_7d", limit: "500", access_token: cfg.token,
+    });
+    const data = await getAllPages(`https://graph.facebook.com/${cfg.version}/${acc}/insights?${params}`, cfg.token);
+    for (const r of data) {
+      out.set(String(r.ad_id), {
+        reach_7d: r.reach != null ? Number(r.reach) : null,
+        frequency_7d: r.frequency != null ? Math.round(Number(r.frequency) * 100) / 100 : null,
+        quality_ranking: r.quality_ranking ?? null,
+        engagement_ranking: r.engagement_rate_ranking ?? null,
+        conversion_ranking: r.conversion_rate_ranking ?? null,
+      });
+    }
   }
   return out;
 }

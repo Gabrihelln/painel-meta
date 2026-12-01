@@ -1,4 +1,4 @@
-import { fetchAds, fetchInsights, metaConfigFromEnv } from "./meta";
+import { fetchAds, fetchInsights, fetchStats7d, metaConfigFromEnv, type AdStats7d } from "./meta";
 import { saveSettings, upsertAds, upsertInsights } from "./db";
 import { addDays, localDate } from "./period";
 
@@ -18,9 +18,18 @@ export async function syncMeta(days = 3): Promise<SyncResult> {
   const until = localDate(new Date());
   const since = addDays(until, -(Math.min(Math.max(days, 1), 90) - 1));
   try {
-    const [insights, ads] = await Promise.all([fetchInsights(cfg, since, until), fetchAds(cfg)]);
+    const [insights, ads, stats] = await Promise.all([
+      fetchInsights(cfg, since, until),
+      fetchAds(cfg),
+      // frequência e rankings: se o Meta recusar, segue sem eles
+      fetchStats7d(cfg).catch((e) => {
+        console.warn("Meta 7 dias:", e instanceof Error ? e.message : e);
+        return new Map<string, AdStats7d>();
+      }),
+    ]);
     await upsertInsights(insights);
-    await upsertAds(ads);
+    const empty: AdStats7d = { reach_7d: null, frequency_7d: null, quality_ranking: null, engagement_ranking: null, conversion_ranking: null };
+    await upsertAds(stats.size ? ads.map((a) => ({ ...a, ...(stats.get(a.ad_id) ?? empty) })) : ads);
     await saveSettings({ last_meta_sync_at: new Date().toISOString(), last_meta_sync_error: null });
     return { ok: true, since, until, insights: insights.length, ads: ads.length };
   } catch (e) {

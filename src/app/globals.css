@@ -295,3 +295,14 @@ input[type="date"] {
   .nota { flex-basis: 52px; height: 52px; }
   .nota b { font-size: 18px; }
 }
+
+.rules { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.rules .pill { margin-right: 4px; }
+
+/* retenção do vídeo e rankings */
+.ret-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; margin: 4px 0; }
+.ret-lb { width: 72px; color: var(--text-2); }
+.ret-bar { flex: 1; height: 14px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.ret-bar span { display: block; height: 100%; background: var(--bar-pos); border-radius: 4px; }
+.ret-vl { width: 48px; text-align: right; }
+.rank-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--border); }

@@ -3,6 +3,8 @@ import { demoAds, demoInsights, demoSales } from "./demo";
 import type { AdInfo, AdInsight, Sale, Settings } from "./types";
 import type { PageInfo, ProductPage } from "./pages";
 import { DEFAULT_SETTINGS } from "./types";
+import { unitEconomics } from "./metrics";
+import { addDays, localDate } from "./period";
 
 // Escolhe entre banco real e dados de exemplo.
 export const isDemo = store.isDemo;
@@ -64,11 +66,18 @@ export async function loadProductNames(): Promise<string[]> {
 }
 
 export async function loadAll(since: string, until: string) {
-  const [sales, insights, ads, settings] = await Promise.all([
+  const today = localDate(new Date());
+  const econSince = addDays(today, -29);
+  // economia por venda (CPA máximo etc.) sempre dos últimos 30 dias, para não oscilar com o filtro
+  const [sales, insights, ads, rawSettings, salesEcon] = await Promise.all([
     loadSales(since, until),
     loadInsights(since, until),
     loadAds(),
     loadSettings(),
+    since <= econSince && until >= today ? Promise.resolve(null) : loadSales(econSince, today),
   ]);
-  return { sales, insights, ads, settings };
+  const econSales = salesEcon ?? sales.filter((s) => localDate(s.created_at) >= econSince);
+  const economics = unitEconomics(econSales, rawSettings);
+  const settings = { ...rawSettings, max_cpa: economics.max_cpa };
+  return { sales, insights, ads, settings, economics };
 }

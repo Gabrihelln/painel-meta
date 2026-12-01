@@ -18,7 +18,7 @@ const RESUMO_COLS: Col[] = [
   { key: "revenue", label: "Faturamento", format: "money" },
   { key: "roas", label: "ROAS", format: "ratio" },
   { key: "profit", label: "Lucro", format: "profit" },
-  { key: "cpa", label: "CPA", format: "money2" },
+  { key: "cpa", label: "CPA", format: "cpa" },
   { key: "ctr", label: "CTR", format: "pct" },
   { key: "situation", label: "Situação", format: "situation" },
 ];
@@ -47,7 +47,7 @@ export default async function ResumoPage({ searchParams }: PageProps<"/">) {
   const minChartSince = addDays(range.until, -6);
   const fetchSince = isAll ? ALL_SINCE : [prev!.since, range.since, minChartSince].sort()[0];
 
-  const { sales, insights, ads, settings } = await loadAll(fetchSince, range.until);
+  const { sales, insights, ads, settings, economics } = await loadAll(fetchSince, range.until);
   const inRange = (d: string, a: string, b: string) => d >= a && d <= b;
   const curSales = sales.filter((s) => inRange(localDate(s.created_at), range.since, range.until));
   const curIns = insights.filter((i) => inRange(i.date, range.since, range.until));
@@ -76,7 +76,7 @@ export default async function ResumoPage({ searchParams }: PageProps<"/">) {
   const mostrar = parseMostrar(sp.mostrar);
   const withData = allCreatives
     .filter((r) => r.spend > 0 || r.sales > 0)
-    .map((r) => ({ ...r, show_thumb: true }));
+    .map((r) => ({ ...r, show_thumb: true, frequency_alert: settings.frequency_alert }));
   const activeCount = withData.filter((r) => r.ad_status === "ativo").length;
   const creativeRows = mostrar === "ativos" ? withData.filter((r) => r.ad_status === "ativo") : withData;
   const shownIds = new Set(creativeRows.map((r) => r.id));
@@ -159,6 +159,35 @@ export default async function ResumoPage({ searchParams }: PageProps<"/">) {
           <p className="lb">Pix/boleto pendente</p>
           <p className="vl warn">{num(pending.length)}</p>
           <span className="sub">{money(pendingValue)} a receber</span>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="row-between" style={{ marginBottom: 10 }}>
+          <h2 style={{ margin: 0 }}>Funil de vendas</h2>
+          <span className="faint">Últimos 30 dias · base para o CPA máximo</span>
+        </div>
+        <div className="kpis">
+          <div className="kpi">
+            <p className="lb">Aprovação do Pix</p>
+            <p className="vl">{pct(economics.pix_approval, 0)}</p>
+            <span className="sub">{num(economics.pix_generated)} Pix gerados</span>
+          </div>
+          <div className="kpi">
+            <p className="lb">Aceite do order bump</p>
+            <p className="vl">{pct(economics.bump_rate, 0)}</p>
+            <span className="sub">compradores que levaram o bump</span>
+          </div>
+          <div className="kpi">
+            <p className="lb">Receita por comprador</p>
+            <p className="vl">{money(economics.aov, true)}</p>
+            <span className="sub">produto + order bumps</span>
+          </div>
+          <div className="kpi">
+            <p className="lb">CPA máximo</p>
+            <p className="vl">{money(economics.max_cpa, true)}</p>
+            <span className="sub">acima disso, cada venda dá prejuízo</span>
+          </div>
         </div>
       </div>
 

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { money, num, pct, ratio } from "@/lib/format";
 import { AD_STATUS_LABEL, AD_STATUS_ORDER, adStatusDetail, type AdStatusKey } from "@/lib/adStatus";
 
-export type ColFormat = "money" | "money2" | "int" | "pct" | "ratio" | "profit" | "situation" | "adstatus" | "name";
+export type ColFormat = "money" | "money2" | "int" | "pct" | "ratio" | "profit" | "situation" | "adstatus" | "name" | "cpa" | "freq";
 
 export interface Col {
   key: string;
@@ -19,6 +19,8 @@ type R = Record<string, any>;
 const SIT: Record<string, { label: string; cls: string }> = {
   escalar: { label: "Escalar", cls: "green" },
   bom: { label: "Bom", cls: "green" },
+  pouca_amostra: { label: "Bom · pouca amostra", cls: "gray" },
+  saturando: { label: "Saturando", cls: "amber" },
   atencao: { label: "Atenção", cls: "amber" },
   pausar: { label: "Pausar", cls: "red" },
   aprendendo: { label: "Aprendendo", cls: "gray" },
@@ -27,7 +29,7 @@ const AD_STATUS_CLS: Record<AdStatusKey, string> = {
   ativo: "blue", pausado: "gray", analise: "amber", reprovado: "red", problema: "red", arquivado: "gray", desconhecido: "gray",
 };
 
-const SIT_ORDER: Record<string, number> = { escalar: 4, bom: 3, atencao: 2, aprendendo: 1, pausar: 0 };
+const SIT_ORDER: Record<string, number> = { escalar: 6, bom: 5, pouca_amostra: 4, saturando: 3, atencao: 2, aprendendo: 1, pausar: 0 };
 
 function Cell({ row, col }: { row: R; col: Col }) {
   const v = row[col.key];
@@ -54,6 +56,18 @@ function Cell({ row, col }: { row: R; col: Col }) {
     case "ratio": return <>{ratio(v)}</>;
     case "profit":
       return <span className={v >= 0 ? "pos" : "neg"}>{money(v)}</span>;
+    case "cpa": {
+      // CPA colorido em relação ao CPA máximo (acima do máximo = cada venda dá prejuízo)
+      const max = row.max_cpa;
+      if (v == null) return <>—</>;
+      const cls = max ? (v <= max ? "pos" : v > 1.5 * max ? "neg" : "warn") : "";
+      return <span className={cls} title={max ? `CPA máximo: ${money(max, true)}` : undefined}>{money(v, true)}</span>;
+    }
+    case "freq": {
+      if (v == null) return <>—</>;
+      const alert = row.frequency_alert;
+      return <span className={alert && v >= alert ? "warn" : ""}>{Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}</span>;
+    }
     case "adstatus": {
       const k = (v ?? "desconhecido") as AdStatusKey;
       return (
@@ -174,6 +188,20 @@ export default function MetricsTable({
   );
 }
 
+const RANKING: Record<string, { label: string; cls: string }> = {
+  ABOVE_AVERAGE: { label: "Acima da média", cls: "green" },
+  AVERAGE: { label: "Na média", cls: "gray" },
+  BELOW_AVERAGE_35: { label: "Abaixo · 35% piores", cls: "amber" },
+  BELOW_AVERAGE_20: { label: "Abaixo · 20% piores", cls: "red" },
+  BELOW_AVERAGE_10: { label: "Abaixo · 10% piores", cls: "red" },
+  UNKNOWN: { label: "Sem dados suficientes", cls: "gray" },
+};
+
+function Ranking({ value }: { value: string | null | undefined }) {
+  const r = value ? RANKING[value] ?? { label: value, cls: "gray" } : { label: "Sem dados ainda", cls: "gray" };
+  return <span className={`pill ${r.cls}`}>{r.label}</span>;
+}
+
 function Funnel({ row }: { row: R }) {
   const steps: [string, number][] = [
     ["Impressões", row.impressions],
@@ -183,6 +211,15 @@ function Funnel({ row }: { row: R }) {
     ["Compraram (Wiapy)", row.sales],
   ];
   const max = Math.max(1, steps[0][1]);
+  const video: [string, number | null][] = [
+    ["3 segundos", row.hook],
+    ["25%", row.vp25],
+    ["50%", row.vp50],
+    ["75%", row.vp75],
+    ["100%", row.vp100],
+  ];
+  const hasVideo = video.some(([, v]) => v != null && v > 0);
+  const vmax = Math.max(1, ...video.map(([, v]) => v ?? 0));
   return (
     <div style={{ marginTop: 16, borderTop: "1px solid var(--border)", paddingTop: 14 }}>
       <div className="row-between">
@@ -191,11 +228,13 @@ function Funnel({ row }: { row: R }) {
       </div>
       <div className="mini-kpis">
         <div><p className="lb">CPM</p><p className="vl">{money(row.cpm, true)}</p></div>
-        <div><p className="lb">CPC</p><p className="vl">{money(row.cpc, true)}</p></div>
-        <div><p className="lb">CPA</p><p className="vl">{money(row.cpa, true)}</p></div>
-        <div><p className="lb">Retenção 3s</p><p className="vl">{pct(row.hook)}</p></div>
-        <div><p className="lb">ThruPlay</p><p className="vl">{pct(row.thruplay_rate)}</p></div>
+        <div><p className="lb">CPC (link)</p><p className="vl">{money(row.cpc, true)}</p></div>
+        <div><p className="lb">CPA · máximo</p><p className="vl">{money(row.cpa, true)} <span className="faint">/ {money(row.max_cpa, true)}</span></p></div>
+        <div><p className="lb">Página carregou</p><p className="vl">{pct(row.lp_rate)}</p></div>
         <div><p className="lb">Conversão da página</p><p className="vl">{pct(row.page_conversion)}</p></div>
+        <div><p className="lb">Conversão do checkout</p><p className="vl">{pct(row.checkout_conversion)}</p></div>
+        <div><p className="lb">Frequência (7 dias)</p><p className="vl">{row.frequency_7d != null ? Number(row.frequency_7d).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—"}</p></div>
+        <div><p className="lb">Compras no Meta · Wiapy</p><p className="vl">{num(row.meta_purchases)} <span className="faint">· {num(row.sales)}</span></p></div>
       </div>
       {steps.map(([label, value], i) => {
         const w = Math.max(22, Math.round(Math.sqrt((value || 0) / max) * 100));
@@ -207,6 +246,40 @@ function Funnel({ row }: { row: R }) {
           </div>
         );
       })}
+
+      <div className="grid-2" style={{ marginTop: 16 }}>
+        <div>
+          <h2>Retenção do vídeo</h2>
+          {hasVideo ? (
+            <>
+              {video.map(([label, v]) => (
+                <div className="ret-row" key={label}>
+                  <span className="ret-lb">{label}</span>
+                  <span className="ret-bar"><span style={{ width: `${Math.max(2, ((v ?? 0) / vmax) * 100)}%` }} /></span>
+                  <span className="ret-vl">{pct(v)}</span>
+                </div>
+              ))}
+              <p className="faint" style={{ marginTop: 6 }}>
+                % das impressões que chegaram a cada ponto do vídeo. Tempo médio assistido:{" "}
+                {row.avg_watch != null ? `${row.avg_watch.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s` : "—"}.
+                Retenção (ThruPlay ÷ 3s): {pct(row.hold)}.
+              </p>
+            </>
+          ) : (
+            <p className="faint">Sem dados de vídeo para este criativo (imagem, carrossel ou ainda sem coleta).</p>
+          )}
+        </div>
+        <div>
+          <h2>Rankings do Meta (vs. concorrência)</h2>
+          <div className="rank-row"><span>Qualidade</span><Ranking value={row.quality_ranking} /></div>
+          <div className="rank-row"><span>Engajamento</span><Ranking value={row.engagement_ranking} /></div>
+          <div className="rank-row"><span>Conversão</span><Ranking value={row.conversion_ranking} /></div>
+          <p className="faint" style={{ marginTop: 6 }}>
+            Calculados pelo Meta com os últimos 7 dias. Só aparecem quando o anúncio tem volume suficiente (cerca de 500
+            impressões ou mais na semana).
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

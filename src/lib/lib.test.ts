@@ -228,3 +228,35 @@ describe("páginas de venda", () => {
     expect(rows.find((x) => x.id === NO_PAGE)!.sales).toBe(1);
   });
 });
+
+describe("regras da Situação e CPA máximo", () => {
+  const base = (over: Partial<Sale>): Sale => ({ id: Math.random().toString(), status: "paid", payment_method: "pix", payment_type: "payment", amount_cents: 3990, fee_cents: 230, orderbump_cents: 0, created_at: "2026-11-27T15:00:00Z", updated_at: "2026-11-27T15:00:00Z", customer_name: null, customer_email: null, checkout_id: null, checkout_title: null, product_titles: null, utm_source: null, utm_medium: null, utm_campaign: null, utm_content: null, utm_term: null, ad_id: null, fbc: null, fbp: null, ...over });
+
+  it("calcula CPA máximo, aprovação do Pix e aceite do bump", async () => {
+    const { unitEconomics } = await import("./metrics");
+    const sales = [base({ amount_cents: 3990 }), base({ amount_cents: 5280, orderbump_cents: 1290 }), base({ status: "unpaid" })];
+    const e = unitEconomics(sales, { ...DEFAULT_SETTINGS, tax_percent: 0, ad_tax_percent: 13.83 });
+    expect(e.aov).toBeCloseTo(46.35);
+    // margem = 46,35 − 2,30 = 44,05 → ÷ 1,1383
+    expect(e.max_cpa).toBeCloseTo(38.7, 1);
+    expect(e.pix_approval).toBeCloseTo((2 / 3) * 100);
+    expect(e.bump_rate).toBeCloseTo(50);
+  });
+
+  it("aplica as etiquetas na ordem certa", async () => {
+    const { situation, emptyTotals, derive, finish } = await import("./metrics");
+    const s = { ...DEFAULT_SETTINGS, max_cpa: 30, min_spend_to_judge: 80 };
+    const t = (spend: number, sales: number, revenue: number) => {
+      const x = { ...emptyTotals(), spend, sales, revenue };
+      finish(x);
+      return [x, derive(x)] as const;
+    };
+    expect(situation(...t(50, 0, 0), s)).toBe("aprendendo"); // sem venda, abaixo de 3× CPA máx (90)
+    expect(situation(...t(95, 0, 0), s)).toBe("pausar"); // gastou 3× sem vender
+    expect(situation(...t(100, 2, 80), s)).toBe("pausar"); // CPA 50 > 1,5 × 30
+    expect(situation(...t(40, 2, 120), s)).toBe("pouca_amostra"); // ROI alto, só 2 vendas
+    expect(situation(...t(60, 4, 200), s)).toBe("escalar"); // ROI 233%, 4 vendas, CPA 15
+    expect(situation(...t(60, 4, 200), s, 3.5)).toBe("saturando"); // frequência alta
+    expect(situation(...t(100, 4, 115), s)).toBe("atencao"); // ROI 15%
+  });
+});

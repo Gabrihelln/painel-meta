@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { isDemo, loadAds, loadPagesData, loadProductNames, loadSales, loadSettings } from "@/lib/data";
 import { normalizePageUrl } from "@/lib/pages";
+import { unitEconomics } from "@/lib/metrics";
 import { dateTimeBR, money, pct } from "@/lib/format";
 import { metaConfigFromEnv } from "@/lib/meta";
 import { addDays, localDate } from "@/lib/period";
@@ -15,6 +16,7 @@ export default async function ConfigPage({ searchParams }: PageProps<"/configura
   await requireSession();
   const sp = await searchParams;
   const settings = await loadSettings();
+  const economics = unitEconomics(await loadSales(addDays(localDate(new Date()), -29), localDate(new Date())), settings);
   const today = localDate(new Date());
   const sales = await loadSales(addDays(today, -6), today);
   const paid = sales.filter((s) => s.status === "paid");
@@ -149,16 +151,26 @@ export default async function ConfigPage({ searchParams }: PageProps<"/configura
         <h2 style={{ marginTop: 22 }}>Regras da coluna Situação</h2>
         <div className="help-box">
           <p>
-            Cada campanha, conjunto e criativo recebe uma etiqueta pelo <strong>ROI</strong> = lucro ÷ custo dos anúncios.
-            Como o lucro já desconta tudo acima, <strong>ROI 0% é o ponto de equilíbrio</strong>: acima disso o anúncio se paga
-            e sobra dinheiro; abaixo, dá prejuízo. ROI 100% = cada R$ 1 investido volta R$ 1 de lucro.
+            Cada campanha, conjunto e criativo recebe uma etiqueta. A base é o <strong>ROI</strong> = lucro ÷ custo dos anúncios
+            (ROI 0% = ponto de equilíbrio; 100% = cada R$ 1 investido volta R$ 1 de lucro) e o <strong>CPA máximo</strong>: quanto
+            você pode pagar por venda sem prejuízo, calculado sozinho com a receita média por comprador e os custos acima.
           </p>
+          <p>
+            <strong>CPA máximo hoje (últimos 30 dias):</strong>{" "}
+            {economics.max_cpa ? `${money(economics.max_cpa, true)} (receita média por comprador ${money(economics.aov, true)})` : "ainda sem vendas pagas para calcular"}
+          </p>
+          <p className="faint">As regras são aplicadas nesta ordem:</p>
+          <ol className="rules">
+            <li><span className="pill gray">Aprendendo</span> sem venda e gastou menos que {money(settings.min_spend_to_judge)}{economics.max_cpa ? ` ou 3× o CPA máximo (${money(3 * economics.max_cpa)}), o que for maior` : ""}. Passou disso sem vender → <span className="pill red">Pausar</span>.</li>
+            <li><span className="pill red">Pausar</span> CPA acima de 1,5× o CPA máximo{economics.max_cpa ? ` (${money(1.5 * economics.max_cpa, true)})` : ""}, ou ROI abaixo de {settings.roi_pause}%.</li>
+            <li><span className="pill amber">Saturando</span> frequência dos últimos 7 dias a partir de {settings.frequency_alert}: o mesmo público já viu muitas vezes.</li>
+            <li><span className="pill amber">Atenção</span> ROI abaixo de {settings.roi_attention}%: dá lucro, mas pouco.</li>
+            <li><span className="pill gray">Bom · pouca amostra</span> lucro bom, mas menos de {settings.min_sales_to_scale} vendas: ainda pode ser sorte.</li>
+            <li><span className="pill green">Escalar</span> ROI a partir de {settings.roi_scale}%, pelo menos {settings.min_sales_to_scale} vendas e CPA dentro do máximo. Senão, <span className="pill green">Bom</span>.</li>
+          </ol>
           <p className="faint">
-            Etiquetas com os valores salvos: <span className="pill red">Pausar</span> abaixo de {settings.roi_pause}% ·{" "}
-            <span className="pill amber">Atenção</span> de {settings.roi_pause}% a {settings.roi_attention}% ·{" "}
-            <span className="pill green">Bom</span> de {settings.roi_attention}% a {settings.roi_scale}% ·{" "}
-            <span className="pill green">Escalar</span> a partir de {settings.roi_scale}% ·{" "}
-            <span className="pill gray">Aprendendo</span> enquanto gastou menos que {money(settings.min_spend_to_judge)} e ainda não deu lucro.
+            Base: práticas comuns de gestores de tráfego (cortar com ~1,5–2× o CPA máximo, ou ~3× sem nenhuma venda; escalar só
+            com volume e CPA estável; frequência acima de ~3 como sinal de saturação). São pontos de partida: ajuste aos seus números.
           </p>
         </div>
         <div className="grid-2">
@@ -173,6 +185,14 @@ export default async function ConfigPage({ searchParams }: PageProps<"/configura
           <label className="field">Escalar: ROI a partir de (%)
             <input type="number" step="1" name="roi_scale" defaultValue={settings.roi_scale} />
             <span className="hint">Lucro alto e consistente: candidato a aumentar o orçamento. Sugestão: <b>100</b>.</span>
+          </label>
+          <label className="field">Vendas mínimas para escalar
+            <input type="number" step="1" min="0" name="min_sales_to_scale" defaultValue={settings.min_sales_to_scale} />
+            <span className="hint">Abaixo disso o criativo aparece como &quot;Bom · pouca amostra&quot;, mesmo com ROI alto. Sugestão: <b>3 a 5</b>.</span>
+          </label>
+          <label className="field">Alerta de saturação: frequência a partir de
+            <input type="number" step="0.1" min="0" name="frequency_alert" defaultValue={settings.frequency_alert} />
+            <span className="hint">Frequência = quantas vezes, em média, cada pessoa viu o anúncio nos últimos 7 dias. Sugestão: <b>3</b>. Use 0 para desligar.</span>
           </label>
           <label className="field">Só julgar depois de gastar (R$)
             <input type="number" step="1" min="0" name="min_spend_to_judge" defaultValue={settings.min_spend_to_judge} />

@@ -60,6 +60,13 @@ function build() {
         reach: Math.round(impressions * 0.82), link_clicks, landing_page_views: lpv, initiate_checkouts: ic,
         video_3s_views: ad.hook ? Math.round(impressions * ad.hook * (0.9 + r() * 0.2)) : 0,
         thruplays: ad.hook ? Math.round(impressions * ad.hook * 0.45 * (0.9 + r() * 0.2)) : 0,
+        video_p25: ad.hook ? Math.round(impressions * ad.hook * 0.42) : 0,
+        video_p50: ad.hook ? Math.round(impressions * ad.hook * 0.22) : 0,
+        video_p75: ad.hook ? Math.round(impressions * ad.hook * 0.13) : 0,
+        video_p100: ad.hook ? Math.round(impressions * ad.hook * 0.07) : 0,
+        video_plays: ad.hook ? Math.round(impressions * 0.6) : 0,
+        video_avg_time: ad.hook ? 5 + r() * 6 : 0,
+        meta_purchases: Math.round(lpv * ad.conv * 0.45),
       });
       const n = Math.round(lpv * ad.conv * (0.6 + r() * 0.8));
       for (let k = 0; k < n + 2; k++) {
@@ -106,6 +113,11 @@ function build() {
     ad_id: a.id, ad_name: a.name, adset_id: `${CAMPAIGNS[a.c].id}-${a.s}`, campaign_id: CAMPAIGNS[a.c].id,
     status: a.id === "1202007" ? "PAUSED" : a.id === "1202008" ? "CAMPAIGN_PAUSED" : "ACTIVE",
     creative_type: a.type, thumbnail_url: null,
+    reach_7d: 4000 + Number(a.id.slice(-1)) * 1500,
+    frequency_7d: a.id === "1202005" ? 3.6 : 1.2 + Number(a.id.slice(-1)) * 0.15,
+    quality_ranking: a.id === "1202001" ? "ABOVE_AVERAGE" : a.id === "1202007" ? "BELOW_AVERAGE_20" : "AVERAGE",
+    engagement_ranking: a.id === "1202001" ? "AVERAGE" : "AVERAGE",
+    conversion_ranking: a.id === "1202001" ? "ABOVE_AVERAGE" : a.id === "1202007" ? "BELOW_AVERAGE_35" : "UNKNOWN",
     link_url: a.c <= 1 || a.c === 2
       ? "https://www.meusite.com/oferta-principal?utm_source=meta"
       : "https://meusite.com/oferta-2/",

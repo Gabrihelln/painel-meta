@@ -29,7 +29,7 @@ const CAMP_COLS: Col[] = [
   { key: "revenue", label: "Faturamento", format: "money" },
   { key: "roas", label: "ROAS", format: "ratio" },
   { key: "profit", label: "Lucro", format: "profit" },
-  { key: "cpa", label: "CPA", format: "money2" },
+  { key: "cpa", label: "CPA", format: "cpa" },
   { key: "situation", label: "Situação", format: "situation" },
 ];
 

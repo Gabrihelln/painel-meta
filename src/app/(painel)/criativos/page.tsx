@@ -5,6 +5,7 @@ import StatusFilter, { parseMostrar } from "@/components/StatusFilter";
 import { loadAll } from "@/lib/data";
 import { groupBy, summarize } from "@/lib/metrics";
 import { parsePeriod } from "@/lib/period";
+import { money } from "@/lib/format";
 import { requireSession } from "@/lib/session";
 
 const COLS: Col[] = [
@@ -15,10 +16,14 @@ const COLS: Col[] = [
   { key: "revenue", label: "Faturamento", format: "money" },
   { key: "roas", label: "ROAS", format: "ratio" },
   { key: "profit", label: "Lucro", format: "profit" },
-  { key: "cpa", label: "CPA", format: "money2" },
+  { key: "cpa", label: "CPA", format: "cpa" },
   { key: "ctr", label: "CTR", format: "pct" },
+  { key: "cpc", label: "CPC link", format: "money2" },
   { key: "cpm", label: "CPM", format: "money2" },
   { key: "hook", label: "Ret. 3s", format: "pct" },
+  { key: "frequency_7d", label: "Freq. 7d", format: "freq" },
+  { key: "reach_7d", label: "Alcance 7d", format: "int" },
+  { key: "meta_purchases", label: "Compras Meta", format: "int" },
   { key: "situation", label: "Situação", format: "situation" },
 ];
 
@@ -36,7 +41,7 @@ export default async function CriativosPage({ searchParams }: PageProps<"/criati
   const adIds = new Set(ins.map((i) => i.ad_id));
   const attributed = sales.filter((s) => s.ad_id && adIds.has(s.ad_id));
   const mostrar = parseMostrar(sp.mostrar);
-  const allRows = groupBy("anuncio", ins, attributed, ads, settings).map((r) => ({ ...r, show_thumb: true }));
+  const allRows = groupBy("anuncio", ins, attributed, ads, settings).map((r) => ({ ...r, show_thumb: true, frequency_alert: settings.frequency_alert }));
   const activeCount = allRows.filter((r) => r.ad_status === "ativo").length;
   const rows = mostrar === "ativos" ? allRows.filter((r) => r.ad_status === "ativo") : allRows;
   const shownIds = new Set(rows.map((r) => r.id));
@@ -71,6 +76,8 @@ export default async function CriativosPage({ searchParams }: PageProps<"/criati
       </div>
       <p className="faint">
         Vendas e faturamento vêm da Wiapy (vendas reais), ligadas ao criativo pela UTM. Gasto, CTR, CPM, retenção e status vêm do Meta (atualizados a cada 15 minutos).
+        CPA em verde está abaixo do CPA máximo ({money(settings.max_cpa, true)}), em amarelo um pouco acima e em vermelho acima de 1,5×.
+        &quot;Compras Meta&quot; mostra quantas vendas o Meta enxergou: se for bem menor que &quot;Vendas&quot;, o pixel está perdendo compras.
         Clique no nome de uma coluna para ordenar.
       </p>
     </div>

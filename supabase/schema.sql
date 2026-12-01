@@ -97,6 +97,22 @@ create table if not exists product_pages (
 alter table pages enable row level security;
 alter table product_pages enable row level security;
 
+-- Atualização (dez/2026): retenção de vídeo, compras do Meta, frequência, rankings e novas regras.
+alter table ad_insights add column if not exists video_p25 integer not null default 0;
+alter table ad_insights add column if not exists video_p50 integer not null default 0;
+alter table ad_insights add column if not exists video_p75 integer not null default 0;
+alter table ad_insights add column if not exists video_p100 integer not null default 0;
+alter table ad_insights add column if not exists video_plays integer not null default 0;
+alter table ad_insights add column if not exists video_avg_time numeric(8,2) not null default 0;
+alter table ad_insights add column if not exists meta_purchases integer not null default 0;
+alter table ads add column if not exists reach_7d integer;
+alter table ads add column if not exists frequency_7d numeric(6,2);
+alter table ads add column if not exists quality_ranking text;
+alter table ads add column if not exists engagement_ranking text;
+alter table ads add column if not exists conversion_ranking text;
+alter table settings add column if not exists min_sales_to_scale integer not null default 3;
+alter table settings add column if not exists frequency_alert numeric(5,2) not null default 3;
+
 -- Atualização (nov/2026): minerador de ofertas. Seguro rodar mais de uma vez.
 -- Ofertas enviadas pelo minerador (no PC) ao fim de cada rodada.
 create table if not exists minerador_ofertas (

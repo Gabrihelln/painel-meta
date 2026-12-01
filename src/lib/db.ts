@@ -85,6 +85,8 @@ export async function getSettings(): Promise<Settings> {
     roi_pause: Number(data.roi_pause),
     roi_attention: Number(data.roi_attention),
     roi_scale: Number(data.roi_scale),
+    min_sales_to_scale: data.min_sales_to_scale != null ? Number(data.min_sales_to_scale) : DEFAULT_SETTINGS.min_sales_to_scale,
+    frequency_alert: data.frequency_alert != null ? Number(data.frequency_alert) : DEFAULT_SETTINGS.frequency_alert,
     last_meta_sync_at: data.last_meta_sync_at,
     last_meta_sync_error: data.last_meta_sync_error,
   };
@@ -105,31 +107,36 @@ export async function upsertSale(sale: Sale, raw: unknown): Promise<"inserted" |
   return existing ? "updated" : "inserted";
 }
 
-export async function upsertInsights(rows: AdInsight[]) {
+/** Colunas acrescentadas depois da instalação: se o banco ainda não tiver, grava sem elas. */
+const OPTIONAL_INSIGHT_COLS = ["video_p25", "video_p50", "video_p75", "video_p100", "video_plays", "video_avg_time", "meta_purchases"];
+const OPTIONAL_AD_COLS = ["link_url", "reach_7d", "frequency_7d", "quality_ranking", "engagement_ranking", "conversion_ranking"];
+const isMissingColumn = (msg: string, cols: string[]) => cols.some((c) => msg.includes(c));
+
+async function upsertTolerant(table: string, rows: Record<string, unknown>[], onConflict: string, optional: string[]) {
+  let strip = false;
   for (let i = 0; i < rows.length; i += 500) {
-    const chunk = rows.slice(i, i + 500).map((r) => ({ ...r, updated_at: new Date().toISOString() }));
-    const { error } = await db().from("ad_insights").upsert(chunk, { onConflict: "date,ad_id" });
+    const chunk = rows.slice(i, i + 500).map((r) => {
+      const row = { ...r, updated_at: new Date().toISOString() };
+      if (strip) for (const c of optional) delete (row as Record<string, unknown>)[c];
+      return row;
+    });
+    let { error } = await db().from(table).upsert(chunk, { onConflict });
+    if (error && !strip && isMissingColumn(error.message, optional)) {
+      // banco ainda sem as colunas novas (falta rodar o supabase/schema.sql): grava sem elas
+      strip = true;
+      for (const r of chunk) for (const c of optional) delete (r as Record<string, unknown>)[c];
+      ({ error } = await db().from(table).upsert(chunk, { onConflict }));
+    }
     if (error) throw new Error(`Supabase: ${error.message}`);
   }
 }
 
+export async function upsertInsights(rows: AdInsight[]) {
+  await upsertTolerant("ad_insights", rows as unknown as Record<string, unknown>[], "date,ad_id", OPTIONAL_INSIGHT_COLS);
+}
+
 export async function upsertAds(rows: AdInfo[]) {
-  let withLink = true;
-  for (let i = 0; i < rows.length; i += 500) {
-    const chunk = rows.slice(i, i + 500).map((r) => {
-      const row: Record<string, unknown> = { ...r, updated_at: new Date().toISOString() };
-      if (!withLink) delete row.link_url;
-      return row;
-    });
-    let { error } = await db().from("ads").upsert(chunk, { onConflict: "ad_id" });
-    if (error && /link_url/.test(error.message)) {
-      // banco ainda sem a coluna link_url (falta rodar a atualização do schema.sql): grava sem ela
-      withLink = false;
-      chunk.forEach((r) => delete r.link_url);
-      ({ error } = await db().from("ads").upsert(chunk, { onConflict: "ad_id" }));
-    }
-    if (error) throw new Error(`Supabase: ${error.message}`);
-  }
+  await upsertTolerant("ads", rows as unknown as Record<string, unknown>[], "ad_id", OPTIONAL_AD_COLS);
 }
 
 // ---------- páginas de venda ----------
