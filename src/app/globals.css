@@ -288,7 +288,11 @@ input[type="date"] {
 .oferta-acoes .btn { font-size: 12.5px; padding: 5px 10px; }
 .oferta-detalhe { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 10px; font-size: 13.5px; display: flex; flex-direction: column; gap: 6px; }
 .oferta-detalhe h3 { font-size: 13.5px; margin: 8px 0 0; }
-.oferta-detalhe ul { margin: 0; padding-left: 18px; }
+.oferta-detalhe ul, .oferta-detalhe ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.pacote-principal { background: var(--green-bg); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.pacote-nome { font-weight: 600; font-size: 14.5px; color: var(--green); }
+.pacote-preco { display: inline-block; margin-left: 8px; font-weight: 600; font-size: 12.5px; padding: 1px 8px; border-radius: 99px; background: var(--blue-bg); color: var(--blue); }
+.pacote-sub { font-weight: 600; margin-top: 4px; }
 .mlinks { display: flex; gap: 12px; flex-wrap: wrap; }
 .mlink { color: var(--blue); text-decoration: underline; font-size: 13px; }
 @media (max-width: 700px) {

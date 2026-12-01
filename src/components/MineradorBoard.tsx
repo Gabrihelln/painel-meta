@@ -39,7 +39,8 @@ export default function MineradorBoard({
   const [aba, setAba] = useState<Aba>("novas");
   const [minNota, setMinNota] = useState(0);
   const [busca, setBusca] = useState("");
-  const [aberta, setAberta] = useState<string | null>(null);
+  // Ofertas analisadas (e não descartadas) já abrem com tudo à mostra; o botão recolhe ou abre.
+  const [alternadas, setAlternadas] = useState<Record<string, boolean>>({});
   const [erro, setErro] = useState("");
   const [, startTransition] = useTransition();
 
@@ -133,7 +134,9 @@ export default function MineradorBoard({
           const st = estado(o);
           const bloqueado = Boolean(o.page_id && bloq[o.page_id] !== undefined);
           const nome = a?.nome_produto || o.anunciante || o.id;
-          const open = aberta === o.id;
+          const open = alternadas[o.id] ?? Boolean(a && !a.descartar);
+          const preco = a?.preco_texto || (d.precoUsd != null ? `US$ ${d.precoUsd}` : null);
+          const pp = br.produto_principal;
           return (
             <article key={o.id} className={`card oferta ${st === "descartada" ? "apagada" : ""} ${st === "modelada" ? "feita" : ""}`}>
               <div className="oferta-top">
@@ -187,10 +190,16 @@ export default function MineradorBoard({
                     <button type="button" className="btn" onClick={() => bloquear(o, true)}>🚫 Bloquear anunciante</button>
                   )
                 ) : null}
-                <button type="button" className="btn" onClick={() => setAberta(open ? null : o.id)}>
-                  {open ? "Fechar análise ▴" : "Ver análise ▾"}
+                <button type="button" className="btn" onClick={() => setAlternadas({ ...alternadas, [o.id]: !open })}>
+                  {open ? "Recolher oferta ▴" : "Ver oferta completa ▾"}
                 </button>
               </div>
+
+              {!a ? (
+                <p className="small warn" style={{ marginTop: 8 }}>
+                  Ainda sem análise: o pacote para o Brasil (produto, bônus e order bumps) aparece aqui depois da próxima rodada do minerador.
+                </p>
+              ) : null}
 
               {open ? (
                 <div className="oferta-detalhe">
@@ -201,37 +210,62 @@ export default function MineradorBoard({
                   </div>
                   {a && !a.descartar ? (
                     <>
-                      <h3>A oferta original (EUA)</h3>
-                      <p><b>Como funciona:</b> {a.como_funciona || "—"}</p>
-                      <p><b>Como anuncia:</b> {a.como_anuncio || "—"}</p>
-                      <p><b>Funil:</b> {a.tem_funil ? a.funil_texto || "tem order bump/upsell" : "sem order bump ou upsell visível"}</p>
+                      <h3>A oferta original (EUA, em inglês)</h3>
+                      <ul>
+                        <li><b>Nicho e formato:</b> {[a.nicho, a.tipo].filter(Boolean).join(" · ") || "—"}</li>
+                        <li><b>Preço:</b> {preco || "não confirmado"}</li>
+                        <li><b>Validação:</b> {o.dias ?? 0} dias no ar · {o.anuncios ?? 0} anúncios ativos do produto{d.plataforma ? ` · checkout ${d.plataforma}` : ""}</li>
+                        <li><b>O que é e como funciona:</b> {a.como_funciona || "—"}</li>
+                        <li><b>Como anuncia:</b> {a.como_anuncio || "—"}</li>
+                        <li><b>Funil:</b> {a.tem_funil ? a.funil_texto || "tem order bump/upsell" : "sem order bump ou upsell visível"}</li>
+                      </ul>
+
                       <h3>Possibilidades para o Brasil</h3>
-                      <p><b>Modelar igual:</b> {br.modelar_igual || "—"}</p>
-                      <p><b>Modelar com alteração:</b> {br.modelar_com_alteracao || "—"}</p>
-                      <p><b>O que melhorar:</b> {br.o_que_melhorar || "—"}</p>
-                      {br.produto_principal ? (
+                      <ul>
+                        <li><b>Modelar igual:</b> {br.modelar_igual || "—"}</li>
+                        <li><b>Modelar com alteração:</b> {br.modelar_com_alteracao || "—"}</li>
+                        <li><b>O que melhorar:</b> {br.o_que_melhorar || "—"}</li>
+                      </ul>
+
+                      {pp ? (
                         <>
-                          <h3>Pacote proposto</h3>
-                          <ul>
-                            <li>
-                              <b>Produto principal ({br.produto_principal.formato || "PDF"}):</b> {br.produto_principal.nome}
-                              {br.produto_principal.preco_brl ? ` · R$ ${br.produto_principal.preco_brl}` : ""}
-                              {br.produto_principal.promessa ? `. ${br.produto_principal.promessa}` : ""}
-                            </li>
-                            {(br.bonus || []).map((b: any, k: number) => (
-                              <li key={`b${k}`}><b>Bônus {k + 1}:</b> {b.nome}{b.entrega ? `: ${b.entrega}` : ""}</li>
-                            ))}
-                            {(br.order_bumps || []).map((b: any, k: number) => (
-                              <li key={`o${k}`}><b>Order bump {k + 1}:</b> {b.nome}{b.preco_brl ? ` (R$ ${b.preco_brl})` : ""}{b.entrega ? `: ${b.entrega}` : ""}</li>
-                            ))}
-                          </ul>
+                          <h3>Pacote proposto para o Brasil</h3>
+                          <div className="pacote-principal">
+                            <p className="pacote-nome">
+                              {pp.nome}
+                              {pp.preco_brl ? <span className="pacote-preco">R$ {pp.preco_brl}</span> : null}
+                            </p>
+                            <p className="faint">Produto principal · {pp.formato || "PDF"}</p>
+                            {pp.promessa ? <p>{pp.promessa}</p> : null}
+                          </div>
+                          {(br.bonus || []).length ? (
+                            <>
+                              <p className="pacote-sub">Bônus (vêm de graça)</p>
+                              <ol>
+                                {(br.bonus || []).map((b: any, k: number) => (
+                                  <li key={`b${k}`}><b>{b.nome}</b>{b.entrega ? `: ${b.entrega}` : ""}</li>
+                                ))}
+                              </ol>
+                            </>
+                          ) : null}
+                          {(br.order_bumps || []).length ? (
+                            <>
+                              <p className="pacote-sub">Order bumps (opcionais no checkout)</p>
+                              <ol>
+                                {(br.order_bumps || []).map((b: any, k: number) => (
+                                  <li key={`o${k}`}>
+                                    <b>{b.nome}</b>{b.preco_brl ? <span className="pacote-preco">R$ {b.preco_brl}</span> : null}
+                                    {b.entrega ? `: ${b.entrega}` : ""}
+                                  </li>
+                                ))}
+                              </ol>
+                            </>
+                          ) : null}
                         </>
                       ) : (
                         <p className="faint">Pacote ainda não gerado: ele é montado no modelador.</p>
                       )}
                     </>
-                  ) : !a ? (
-                    <p className="faint">Ainda sem análise: ela é feita na próxima rodada do minerador.</p>
                   ) : null}
                   {d.tituloAnuncio || d.textoAnuncio ? (
                     <>
