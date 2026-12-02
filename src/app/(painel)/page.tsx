@@ -1,6 +1,7 @@
 import Link from "next/link";
 import MetricsTable, { type Col } from "@/components/MetricsTable";
 import PeriodTabs from "@/components/PeriodTabs";
+import SituationLegend from "@/components/SituationLegend";
 import StatusFilter, { parseMostrar } from "@/components/StatusFilter";
 import RefreshButton from "@/components/RefreshButton";
 import ProfitChart from "@/components/ProfitChart";
@@ -203,12 +204,17 @@ export default async function ResumoPage({ searchParams }: PageProps<"/">) {
             Ver funil e mais métricas
           </Link>
         </div>
-        <MetricsTable
-          columns={RESUMO_COLS}
-          rows={creativeRows}
-          totals={creativeTotals}
-          emptyText={mostrar === "ativos" ? "Nenhum criativo ativo com gasto ou venda neste período." : "Nenhum anúncio com gasto ou venda neste período."}
-        />
+        <div className="with-legend">
+          <div className="with-legend-main">
+            <MetricsTable
+              columns={RESUMO_COLS}
+              rows={creativeRows}
+              totals={creativeTotals}
+              emptyText={mostrar === "ativos" ? "Nenhum criativo ativo com gasto ou venda neste período." : "Nenhum anúncio com gasto ou venda neste período."}
+            />
+          </div>
+          <SituationLegend rows={creativeRows} settings={settings} />
+        </div>
       </div>
 
       {untracked > 0 ? (

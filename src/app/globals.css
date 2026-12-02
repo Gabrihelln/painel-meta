@@ -310,3 +310,20 @@ input[type="date"] {
 .ret-bar span { display: block; height: 100%; background: var(--bar-pos); border-radius: 4px; }
 .ret-vl { width: 48px; text-align: right; }
 .rank-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+
+/* legenda da Situação ao lado das tabelas */
+.with-legend { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 16px; align-items: start; }
+.with-legend-main { min-width: 0; }
+.legend { background: var(--surface-2); border-radius: 10px; padding: 12px; font-size: 12.5px; position: sticky; top: 12px; }
+.legend-title { font-weight: 600; font-size: 13.5px; margin-bottom: 4px; }
+.legend ul { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+.legend li.empty { opacity: 0.55; }
+.legend-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.legend-count { font-weight: 600; font-size: 14px; min-width: 22px; text-align: right; }
+.legend-what { color: var(--text-2); margin-top: 3px; line-height: 1.4; }
+.legend-action { color: var(--text); margin-top: 1px; line-height: 1.4; }
+@media (max-width: 1100px) {
+  .with-legend { grid-template-columns: minmax(0, 1fr); }
+  .legend { position: static; }
+  .legend ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+}
