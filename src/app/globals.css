@@ -98,8 +98,8 @@ select, input[type="text"], input[type="number"], input[type="password"] {
 label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-2); }
 
 /* KPIs */
-.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 1050px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+@media (max-width: 1050px) { .kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); } }
 @media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
 .kpi .lb { font-size: 13px; color: var(--text-2); }

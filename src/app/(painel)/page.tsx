@@ -136,6 +136,11 @@ export default async function ResumoPage({ searchParams }: PageProps<"/">) {
           <p className="vl">{money(cur.revenue)}</p>
           <Change now={cur.revenue} before={before?.revenue} label={range.key === "hoje" ? "vs ontem até esta hora" : undefined} />
         </div>
+        <div className="kpi" title="O que cai para você na Wiapy: faturamento menos a taxa da Wiapy de cada venda">
+          <p className="lb">Recebido (líquido)</p>
+          <p className="vl">{money(cur.revenue - cur.fees)}</p>
+          <span className="sub">taxa Wiapy {money(cur.fees, true)}</span>
+        </div>
         <div className="kpi">
           <p className="lb">Gasto em anúncios</p>
           <p className="vl">{money(cur.spend)}</p>

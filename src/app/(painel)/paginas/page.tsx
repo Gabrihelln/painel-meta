@@ -185,6 +185,7 @@ export default async function PaginasPage({ searchParams }: PageProps<"/paginas"
       <div className="kpis">
         <div className="kpi"><p className="lb">Gasto</p><p className="vl">{money(cur.spend)}</p></div>
         <div className="kpi"><p className="lb">Faturamento</p><p className="vl">{money(cur.revenue)}</p></div>
+        <div className="kpi" title="Faturamento menos a taxa da Wiapy"><p className="lb">Recebido (líquido)</p><p className="vl">{money(cur.revenue - cur.fees)}</p><span className="sub">taxa Wiapy {money(cur.fees, true)}</span></div>
         <div className="kpi"><p className="lb">Lucro</p><p className={`vl ${cur.profit >= 0 ? "pos" : "neg"}`}>{money(cur.profit)}</p><span className="sub">ROI {pct(cur.roi, 0)}</span></div>
         <div className="kpi"><p className="lb">ROAS</p><p className="vl">{ratio(cur.roas)}</p></div>
         <div className="kpi"><p className="lb">Vendas pagas</p><p className="vl">{num(cur.sales)}</p><span className="sub">CPA {money(cur.cpa, true)}</span></div>
