@@ -260,3 +260,53 @@ describe("regras da Situação e CPA máximo", () => {
     expect(situation(...t(100, 4, 115), s)).toBe("atencao"); // ROI 15%
   });
 });
+
+describe("ciclo de escala e janela da Situação", () => {
+  const now = new Date("2026-12-05T15:00:00Z"); // 12h em São Paulo
+  const ad = { ad_id: "a1", ad_name: "A1", adset_id: "s1", campaign_id: "c1", status: "ACTIVE", creative_type: "video", thumbnail_url: null };
+  const ins = (date: string, spend: number) => ({ date, ad_id: "a1", account_id: null, campaign_id: "c1", campaign_name: "C", adset_id: "s1", adset_name: "S", ad_name: "A1", spend, impressions: 1000, reach: 0, link_clicks: 10, landing_page_views: 8, initiate_checkouts: 2, video_3s_views: 0, thruplays: 0 });
+  const sale = (iso: string, cents = 3990): Sale => ({ id: iso, status: "paid", payment_method: "pix", payment_type: "payment", amount_cents: cents, fee_cents: 230, orderbump_cents: 0, created_at: iso, updated_at: iso, customer_name: null, customer_email: null, checkout_id: null, checkout_title: null, product_titles: null, utm_source: null, utm_medium: null, utm_campaign: null, utm_content: "a1", utm_term: null, ad_id: "a1", fbc: null, fbp: null });
+  const settings = { ...DEFAULT_SETTINGS, max_cpa: 30, roi_scale: 100, roi_attention: 30 };
+  const budgets = new Map([["c1", { object_id: "c1", level: "campaign" as const, name: "Camp", budget: 36 }]]);
+  const change = (iso: string) => [{ object_id: "c1", level: "campaign", name: "Camp", changed_at: iso, old_budget: 30, new_budget: 36 }];
+  // antes do aumento (02 a 04/12): R$ 30/dia, 3 vendas por dia
+  const before = ["2026-12-02", "2026-12-03", "2026-12-04"].flatMap((d) => [ins(d, 30)]);
+  const beforeSales = ["2026-12-02", "2026-12-03", "2026-12-04"].flatMap((d) => [sale(`${d}T15:00:00Z`), sale(`${d}T16:00:00Z`), sale(`${d}T17:00:00Z`)]);
+
+  it("aguarde nas primeiras horas depois do aumento", async () => {
+    const { computeScale } = await import("./scale");
+    const r = computeScale([ad], budgets, change("2026-12-05T10:00:00Z"), before, beforeSales, settings, now);
+    expect(r.get("a1")!.status).toBe("aguarde");
+  });
+
+  it("pode subir quando segue bem depois do aumento", async () => {
+    const { computeScale } = await import("./scale");
+    const later = new Date("2026-12-07T15:00:00Z");
+    const after = [ins("2026-12-05", 36), ins("2026-12-06", 36), ins("2026-12-07", 36)];
+    const afterSales = ["2026-12-05", "2026-12-06", "2026-12-07"].flatMap((d) => [sale(`${d}T15:00:00Z`), sale(`${d}T16:00:00Z`), sale(`${d}T17:00:00Z`)]);
+    const r = computeScale([ad], budgets, change("2026-12-05T10:00:00Z"), [...before, ...after], [...beforeSales, ...afterSales], settings, later).get("a1")!;
+    expect(r.status).toBe("pode_subir");
+    expect(r.suggested_budget).toBe(43); // 36 + 20%
+  });
+
+  it("segure quando o CPA sobe demais e volte quando passa do máximo", async () => {
+    const { computeScale } = await import("./scale");
+    const later = new Date("2026-12-07T15:00:00Z");
+    const after = [ins("2026-12-05", 36), ins("2026-12-06", 36), ins("2026-12-07", 36)];
+    // 2 vendas por dia: CPA 18 (antes 10) → +80%, ainda abaixo do máximo → segure
+    const s2 = ["2026-12-05", "2026-12-06", "2026-12-07"].flatMap((d) => [sale(`${d}T15:00:00Z`), sale(`${d}T16:00:00Z`)]);
+    expect(computeScale([ad], budgets, change("2026-12-05T10:00:00Z"), [...before, ...after], [...beforeSales, ...s2], settings, later).get("a1")!.status).toBe("segure");
+    // 1 venda em 3 dias: CPA 108 > máximo 30 → volte (para R$ 30)
+    const s1 = [sale("2026-12-06T15:00:00Z")];
+    const r = computeScale([ad], budgets, change("2026-12-05T10:00:00Z"), [...before, ...after], [...beforeSales, ...s1], settings, later).get("a1")!;
+    expect(r.status).toBe("volte");
+    expect(r.suggested_budget).toBe(30);
+  });
+
+  it("Situação usa a janela fixa, não o filtro de Hoje", async () => {
+    const { buildDecision } = await import("./decision");
+    // ontem: 3 vendas; hoje: gastou sem vender
+    const d = buildDecision([ad], [ins("2026-12-04", 30), ins("2026-12-05", 15)], beforeSales.filter((x) => x.created_at.startsWith("2026-12-04")), [], [], settings, now);
+    expect(d.situations.anuncio.get("a1")).toBe("escalar");
+  });
+});

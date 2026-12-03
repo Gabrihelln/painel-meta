@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { money, num, pct, ratio } from "@/lib/format";
 import { AD_STATUS_LABEL, AD_STATUS_ORDER, adStatusDetail, type AdStatusKey } from "@/lib/adStatus";
 
-export type ColFormat = "money" | "money2" | "int" | "pct" | "ratio" | "profit" | "situation" | "adstatus" | "name" | "cpa" | "freq";
+export type ColFormat = "money" | "money2" | "int" | "pct" | "ratio" | "profit" | "situation" | "adstatus" | "name" | "cpa" | "freq" | "scale";
 
 export interface Col {
   key: string;
@@ -29,7 +29,73 @@ const AD_STATUS_CLS: Record<AdStatusKey, string> = {
   ativo: "blue", pausado: "gray", analise: "amber", reprovado: "red", problema: "red", arquivado: "gray", desconhecido: "gray",
 };
 
+const SCALE: Record<string, { label: string; cls: string; order: number }> = {
+  pode_subir: { label: "Escalando · pode subir", cls: "green", order: 4 },
+  aguarde: { label: "Escalando · aguarde", cls: "blue", order: 3 },
+  segure: { label: "Segure o orçamento", cls: "amber", order: 2 },
+  volte: { label: "Volte o orçamento", cls: "red", order: 1 },
+};
+
 const SIT_ORDER: Record<string, number> = { escalar: 6, bom: 5, pouca_amostra: 4, saturando: 3, atencao: 2, aprendendo: 1, pausar: 0 };
+
+function scaleTitle(row: R): string {
+  const sc = row.scale_info;
+  if (!sc || !sc.changed_at) return "";
+  const when = new Date(sc.changed_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+  return `Orçamento subiu em ${when}: ${money(sc.old_budget)} → ${money(sc.new_budget)}/dia`;
+}
+
+function ScalePanel({ row }: { row: R }) {
+  const sc = row.scale_info;
+  if (!sc || (!sc.status && !sc.history?.length)) return null;
+  const st = sc.status ? SCALE[sc.status] : null;
+  const fmtDate = (iso: string) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+  const line = (label: string, b: unknown, a: unknown, better: "up" | "down" | null) => {
+    const bn = typeof b === "number" ? b : null;
+    const an = typeof a === "number" ? a : null;
+    const cls = bn == null || an == null || better == null ? "" : (better === "up" ? an >= bn : an <= bn) ? "pos" : "neg";
+    return { label, b, a, cls };
+  };
+  const rows = sc.before && sc.after ? [
+    line("CPA", sc.before.cpa, sc.after.cpa, "down"),
+    line("ROI", sc.before.roi, sc.after.roi, "up"),
+    line("Vendas por dia", sc.before.sales_per_day, sc.after.sales_per_day, "up"),
+    line("Gasto", sc.before.spend, sc.after.spend, null),
+    line("Lucro", sc.before.profit, sc.after.profit, "up"),
+  ] : [];
+  const fmt = (label: string, v: unknown) =>
+    v == null ? "—" : label === "ROI" ? pct(v as number, 0) : label === "Vendas por dia" ? (v as number).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : money(v as number, label === "CPA");
+  return (
+    <div className="scale-panel">
+      <div className="row-between">
+        <h2 style={{ margin: 0 }}>Escala do orçamento</h2>
+        {st ? <span className={`pill ${st.cls}`}>{st.label}</span> : null}
+      </div>
+      <p className="small muted" style={{ marginTop: 4 }}>
+        {sc.owner_level === "campaign" ? "Orçamento da campanha" : "Orçamento do conjunto"} {sc.owner_name ? `"${sc.owner_name}"` : ""}:{" "}
+        <b>{money(sc.budget)}/dia</b>
+        {sc.suggested_budget != null && sc.status === "pode_subir" ? <> · sugerido: <b>{money(sc.suggested_budget)}/dia</b></> : null}
+        {sc.suggested_budget != null && sc.status === "volte" ? <> · voltar para: <b>{money(sc.suggested_budget)}/dia</b></> : null}
+        {sc.status === "aguarde" && sc.hours_since != null ? <> · aumentado há {Math.round(sc.hours_since)} h</> : null}
+      </p>
+      {rows.length ? (
+        <table className="t" style={{ marginTop: 8, maxWidth: 520 }}>
+          <thead><tr><th className="left">Antes × depois do último aumento</th><th>Antes ({sc.before.days} dias)</th><th>Depois ({sc.after.days} dia{sc.after.days > 1 ? "s" : ""})</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.label}><td className="left">{r.label}</td><td>{fmt(r.label, r.b)}</td><td className={r.cls}>{fmt(r.label, r.a)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      {sc.history?.length ? (
+        <p className="faint" style={{ marginTop: 8 }}>
+          Histórico: {sc.history.map((h: { at: string; old: number | null; new: number | null }) => `${fmtDate(h.at)} ${money(h.old)} → ${money(h.new)}`).join(" · ")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 function Cell({ row, col }: { row: R; col: Col }) {
   const v = row[col.key];
@@ -62,6 +128,17 @@ function Cell({ row, col }: { row: R; col: Col }) {
       if (v == null) return <>—</>;
       const cls = max ? (v <= max ? "pos" : v > 1.5 * max ? "neg" : "warn") : "";
       return <span className={cls} title={max ? `CPA máximo: ${money(max, true)}` : undefined}>{money(v, true)}</span>;
+    }
+    case "scale": {
+      const sc = SCALE[v as string];
+      const budget = row.scale_budget != null ? `${money(row.scale_budget)}/dia` : null;
+      if (!sc) return budget ? <span className="faint">{budget}</span> : <>—</>;
+      return (
+        <span title={scaleTitle(row)}>
+          <span className={`pill ${sc.cls}`}>{sc.label}</span>
+          {budget ? <span className="sub-name">{budget}</span> : null}
+        </span>
+      );
     }
     case "freq": {
       if (v == null) return <>—</>;
@@ -115,6 +192,9 @@ export default function MetricsTable({
       if (col?.format === "situation") {
         x = SIT_ORDER[x] ?? 0;
         y = SIT_ORDER[y] ?? 0;
+      } else if (col?.format === "scale") {
+        x = SCALE[x as string]?.order ?? 0;
+        y = SCALE[y as string]?.order ?? 0;
       } else if (col?.format === "adstatus") {
         x = AD_STATUS_ORDER[x as AdStatusKey] ?? 0;
         y = AD_STATUS_ORDER[y as AdStatusKey] ?? 0;
@@ -226,6 +306,7 @@ function Funnel({ row }: { row: R }) {
         <h2 style={{ margin: 0 }}>Funil: {row.name}</h2>
         <span className="faint">Clique em outra linha para trocar o criativo</span>
       </div>
+      <ScalePanel row={row} />
       <div className="mini-kpis">
         <div><p className="lb">CPM</p><p className="vl">{money(row.cpm, true)}</p></div>
         <div><p className="lb">CPC (link)</p><p className="vl">{money(row.cpc, true)}</p></div>

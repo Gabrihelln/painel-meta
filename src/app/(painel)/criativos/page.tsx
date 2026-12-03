@@ -4,6 +4,7 @@ import PeriodTabs from "@/components/PeriodTabs";
 import SituationLegend from "@/components/SituationLegend";
 import StatusFilter, { parseMostrar } from "@/components/StatusFilter";
 import { loadAll } from "@/lib/data";
+import { applyDecision } from "@/lib/decision";
 import { groupBy, summarize } from "@/lib/metrics";
 import { parsePeriod } from "@/lib/period";
 import { money } from "@/lib/format";
@@ -12,6 +13,8 @@ import { requireSession } from "@/lib/session";
 const COLS: Col[] = [
   { key: "name", label: "Criativo", format: "name" },
   { key: "ad_status", label: "Status", format: "adstatus" },
+  { key: "situation", label: "Situação", format: "situation" },
+  { key: "scale_status", label: "Escala", format: "scale" },
   { key: "spend", label: "Gasto", format: "money" },
   { key: "sales", label: "Vendas", format: "int" },
   { key: "revenue", label: "Faturamento", format: "money" },
@@ -25,7 +28,6 @@ const COLS: Col[] = [
   { key: "frequency_7d", label: "Freq. 7d", format: "freq" },
   { key: "reach_7d", label: "Alcance 7d", format: "int" },
   { key: "meta_purchases", label: "Compras Meta", format: "int" },
-  { key: "situation", label: "Situação", format: "situation" },
 ];
 
 export default async function CriativosPage({ searchParams }: PageProps<"/criativos">) {
@@ -34,7 +36,7 @@ export default async function CriativosPage({ searchParams }: PageProps<"/criati
   const range = parsePeriod(sp);
   const campanha = (Array.isArray(sp.campanha) ? sp.campanha[0] : sp.campanha) ?? "";
 
-  const { sales, insights, ads, settings } = await loadAll(range.since, range.until);
+  const { sales, insights, ads, settings, decision } = await loadAll(range.since, range.until);
   const campaigns = new Map<string, string>();
   for (const i of insights) if (i.campaign_id) campaigns.set(i.campaign_id, i.campaign_name ?? i.campaign_id);
 
@@ -42,7 +44,7 @@ export default async function CriativosPage({ searchParams }: PageProps<"/criati
   const adIds = new Set(ins.map((i) => i.ad_id));
   const attributed = sales.filter((s) => s.ad_id && adIds.has(s.ad_id));
   const mostrar = parseMostrar(sp.mostrar);
-  const allRows = groupBy("anuncio", ins, attributed, ads, settings).map((r) => ({ ...r, show_thumb: true, frequency_alert: settings.frequency_alert }));
+  const allRows = applyDecision(groupBy("anuncio", ins, attributed, ads, settings), "anuncio", decision).map((r) => ({ ...r, show_thumb: true, frequency_alert: settings.frequency_alert }));
   const activeCount = allRows.filter((r) => r.ad_status === "ativo").length;
   const rows = mostrar === "ativos" ? allRows.filter((r) => r.ad_status === "ativo") : allRows;
   const shownIds = new Set(rows.map((r) => r.id));
@@ -77,7 +79,7 @@ export default async function CriativosPage({ searchParams }: PageProps<"/criati
               emptyText={mostrar === "ativos" ? "Nenhum criativo ativo com dados neste período." : "Nenhum criativo com dados neste período."}
             />
           </div>
-          <SituationLegend rows={rows} settings={settings} />
+          <SituationLegend rows={rows} settings={settings} windowDays={decision.windowDays} />
         </div>
       </div>
       <p className="faint">

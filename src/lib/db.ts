@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { AdInfo, AdInsight, Sale, Settings } from "./types";
 import { DEFAULT_SETTINGS } from "./types";
 import type { PageInfo, ProductPage } from "./pages";
+import type { BudgetChange, BudgetObject } from "./scale";
 import { addDays, startOfLocalDayUtc } from "./period";
 
 let client: SupabaseClient | null = null;
@@ -87,6 +88,10 @@ export async function getSettings(): Promise<Settings> {
     roi_scale: Number(data.roi_scale),
     min_sales_to_scale: data.min_sales_to_scale != null ? Number(data.min_sales_to_scale) : DEFAULT_SETTINGS.min_sales_to_scale,
     frequency_alert: data.frequency_alert != null ? Number(data.frequency_alert) : DEFAULT_SETTINGS.frequency_alert,
+    decision_window_days: data.decision_window_days != null ? Number(data.decision_window_days) : DEFAULT_SETTINGS.decision_window_days,
+    scale_wait_hours: data.scale_wait_hours != null ? Number(data.scale_wait_hours) : DEFAULT_SETTINGS.scale_wait_hours,
+    scale_step_percent: data.scale_step_percent != null ? Number(data.scale_step_percent) : DEFAULT_SETTINGS.scale_step_percent,
+    scale_cpa_rise_percent: data.scale_cpa_rise_percent != null ? Number(data.scale_cpa_rise_percent) : DEFAULT_SETTINGS.scale_cpa_rise_percent,
     last_meta_sync_at: data.last_meta_sync_at,
     last_meta_sync_error: data.last_meta_sync_error,
   };
@@ -195,5 +200,47 @@ export async function utmCoverage(since: string, until: string): Promise<{ total
     total: paid.length,
     tracked: paid.filter((s) => s.ad_id).length,
     lastSaleAt: sales[0]?.received_at ?? sales[0]?.created_at ?? null,
+  };
+}
+
+// ---------- orçamento (ciclo de escala) ----------
+
+const budgetTablesMissing = (e: { message: string } | null) => Boolean(e && /budget_|relation|schema cache|does not exist/i.test(e.message));
+
+/** Grava o orçamento atual e registra uma mudança quando ele for diferente do último conhecido. */
+export async function recordBudgets(current: BudgetObject[]): Promise<number> {
+  const { data: state, error } = await db().from("budget_state").select("object_id,budget");
+  if (budgetTablesMissing(error)) return 0; // falta rodar o supabase/schema.sql
+  if (error) throw new Error(`Supabase: ${error.message}`);
+  const known = new Map((state ?? []).map((r: { object_id: string; budget: number | null }) => [r.object_id, r.budget == null ? null : Number(r.budget)]));
+  const now = new Date().toISOString();
+  const changes = current
+    .filter((c) => known.has(c.object_id) && known.get(c.object_id) !== c.budget)
+    .map((c) => ({ object_id: c.object_id, level: c.level, name: c.name, changed_at: now, old_budget: known.get(c.object_id), new_budget: c.budget }));
+  if (changes.length) {
+    const { error: e1 } = await db().from("budget_changes").insert(changes);
+    if (e1) throw new Error(`Supabase: ${e1.message}`);
+  }
+  for (let i = 0; i < current.length; i += 500) {
+    const { error: e2 } = await db().from("budget_state").upsert(
+      current.slice(i, i + 500).map((c) => ({ ...c, updated_at: now })), { onConflict: "object_id" });
+    if (e2) throw new Error(`Supabase: ${e2.message}`);
+  }
+  return changes.length;
+}
+
+export async function getBudgets(): Promise<{ budgets: BudgetObject[]; changes: BudgetChange[] }> {
+  const since = new Date(Date.now() - 60 * 86400_000).toISOString();
+  const [st, ch] = await Promise.all([
+    db().from("budget_state").select("object_id,level,name,budget"),
+    db().from("budget_changes").select("object_id,level,name,changed_at,old_budget,new_budget").gte("changed_at", since).order("changed_at"),
+  ]);
+  if (budgetTablesMissing(st.error) || budgetTablesMissing(ch.error)) return { budgets: [], changes: [] };
+  if (st.error) throw new Error(`Supabase: ${st.error.message}`);
+  if (ch.error) throw new Error(`Supabase: ${ch.error.message}`);
+  const num = (v: unknown) => (v == null ? null : Number(v));
+  return {
+    budgets: (st.data ?? []).map((r) => ({ ...r, budget: num(r.budget) })) as BudgetObject[],
+    changes: (ch.data ?? []).map((r) => ({ ...r, old_budget: num(r.old_budget), new_budget: num(r.new_budget) })) as BudgetChange[],
   };
 }

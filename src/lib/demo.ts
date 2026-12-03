@@ -1,5 +1,6 @@
 // Dados de exemplo para o modo demonstração (sem Supabase configurado).
 import type { AdInfo, AdInsight, Sale } from "./types";
+import type { BudgetChange, BudgetObject } from "./scale";
 import { addDays, localDate, startOfLocalDayUtc } from "./period";
 
 function rng(seed: number) {
@@ -139,4 +140,20 @@ export function demoInsights(since: string, until: string): AdInsight[] {
 
 export function demoAds(): AdInfo[] {
   return build().ads;
+}
+
+/** Orçamentos de exemplo (CBO) com alguns aumentos recentes, para mostrar o ciclo de escala. */
+export function demoBudgets(): { budgets: BudgetObject[]; changes: BudgetChange[] } {
+  const now = Date.now();
+  const ago = (h: number) => new Date(now - h * 3600_000).toISOString();
+  const budgets: BudgetObject[] = CAMPAIGNS.map((c, i) => ({
+    object_id: c.id, level: "campaign", name: c.name, budget: [43, 50, 30, 60][i],
+  }));
+  const changes: BudgetChange[] = [
+    { object_id: "2385001", level: "campaign", name: CAMPAIGNS[0].name, changed_at: ago(24 * 6), old_budget: 30, new_budget: 36 },
+    { object_id: "2385001", level: "campaign", name: CAMPAIGNS[0].name, changed_at: ago(60), old_budget: 36, new_budget: 43 },
+    { object_id: "2385002", level: "campaign", name: CAMPAIGNS[1].name, changed_at: ago(10), old_budget: 40, new_budget: 50 },
+    { object_id: "2385004", level: "campaign", name: CAMPAIGNS[3].name, changed_at: ago(24 * 4), old_budget: 40, new_budget: 60 },
+  ];
+  return { budgets, changes };
 }

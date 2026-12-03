@@ -23,11 +23,15 @@ export async function saveSettingsAction(formData: FormData) {
     roi_scale: n(formData.get("roi_scale"), 100),
     min_sales_to_scale: Math.max(0, Math.round(n(formData.get("min_sales_to_scale"), 3))),
     frequency_alert: Math.max(0, n(formData.get("frequency_alert"), 3)),
+    decision_window_days: Math.min(14, Math.max(1, Math.round(n(formData.get("decision_window_days"), 3)))),
+    scale_wait_hours: Math.max(0, Math.round(n(formData.get("scale_wait_hours"), 48))),
+    scale_step_percent: Math.max(1, n(formData.get("scale_step_percent"), 20)),
+    scale_cpa_rise_percent: Math.max(0, n(formData.get("scale_cpa_rise_percent"), 20)),
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     // banco criado antes do campo novo: falta rodar a atualização do supabase/schema.sql
-    redirect(/ad_tax_percent|min_sales_to_scale|frequency_alert/.test(msg) ? "/configuracoes?erro=migracao" : "/configuracoes?erro=salvar");
+    redirect(/ad_tax_percent|min_sales_to_scale|frequency_alert|decision_window_days|scale_wait_hours|scale_step_percent|scale_cpa_rise_percent/.test(msg) ? "/configuracoes?erro=migracao" : "/configuracoes?erro=salvar");
   }
   redirect("/configuracoes?salvo=1");
 }

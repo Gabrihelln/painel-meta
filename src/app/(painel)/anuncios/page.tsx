@@ -2,6 +2,7 @@ import Link from "next/link";
 import MetricsTable, { type Col } from "@/components/MetricsTable";
 import PeriodTabs from "@/components/PeriodTabs";
 import { loadAll } from "@/lib/data";
+import { applyDecision } from "@/lib/decision";
 import { localDate, parsePeriod } from "@/lib/period";
 import { groupBy, summarize, type Level } from "@/lib/metrics";
 import { requireSession } from "@/lib/session";
@@ -37,7 +38,7 @@ export default async function AnunciosPage({ searchParams }: PageProps<"/anuncio
   const campanha = one(sp.campanha);
   const conjunto = one(sp.conjunto);
 
-  const { sales, insights, ads, settings } = await loadAll(range.since, range.until);
+  const { sales, insights, ads, settings, decision } = await loadAll(range.since, range.until);
   const curSales = sales.filter((s) => localDate(s.created_at) >= range.since);
 
   // filtro de drill-down
@@ -47,7 +48,7 @@ export default async function AnunciosPage({ searchParams }: PageProps<"/anuncio
   const adIds = new Set(ins.map((i) => i.ad_id));
   const filteredSales = campanha || conjunto ? curSales.filter((s) => s.ad_id && adIds.has(s.ad_id)) : curSales;
 
-  const rows = groupBy(level, ins, filteredSales, ads, settings);
+  const rows = applyDecision(groupBy(level, ins, filteredSales, ads, settings), level, decision);
   const attributed = filteredSales.filter((s) => s.ad_id && adIds.has(s.ad_id));
   const totals = summarize(ins, attributed, settings);
 
@@ -84,7 +85,7 @@ export default async function AnunciosPage({ searchParams }: PageProps<"/anuncio
         </div>
         <MetricsTable columns={COLS} rows={rows} totals={totals} linkTemplate={next} />
         <p className="faint" style={{ marginTop: 10 }}>
-          Situação: ROI abaixo de {settings.roi_pause}% = Pausar · abaixo de {settings.roi_attention}% = Atenção · a partir de {settings.roi_scale}% = Escalar.
+          Situação (calculada sempre com os últimos {decision.windowDays} dias): ROI abaixo de {settings.roi_pause}% = Pausar · abaixo de {settings.roi_attention}% = Atenção · a partir de {settings.roi_scale}% = Escalar.
           Com gasto abaixo de R$ {settings.min_spend_to_judge} e sem lucro ainda = Aprendendo. Ajuste em Configurações.
         </p>
       </div>

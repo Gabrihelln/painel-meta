@@ -1,6 +1,9 @@
 import { money } from "@/lib/format";
 import type { Situation } from "@/lib/metrics";
 import type { Settings } from "@/lib/types";
+import { SCALE_LABEL, type ScaleStatus } from "@/lib/scale";
+
+const SCALE_ORDER: ScaleStatus[] = ["pode_subir", "aguarde", "segure", "volte"];
 
 const ORDER: { key: Situation; label: string; cls: string }[] = [
   { key: "escalar", label: "Escalar", cls: "green" },
@@ -16,12 +19,16 @@ const ORDER: { key: Situation; label: string; cls: string }[] = [
 export default function SituationLegend({
   rows,
   settings,
+  windowDays,
 }: {
-  rows: { situation: Situation }[];
+  rows: { situation: Situation; scale_status?: ScaleStatus | null }[];
   settings: Settings;
+  windowDays?: number;
 }) {
   const count = new Map<Situation, number>();
   for (const r of rows) count.set(r.situation, (count.get(r.situation) ?? 0) + 1);
+  const scaleCount = new Map<ScaleStatus, number>();
+  for (const r of rows) if (r.scale_status) scaleCount.set(r.scale_status, (scaleCount.get(r.scale_status) ?? 0) + 1);
   const max = settings.max_cpa && settings.max_cpa > 0 ? settings.max_cpa : null;
 
   const meaning: Record<Situation, { what: string; action: string }> = {
@@ -58,6 +65,7 @@ export default function SituationLegend({
   return (
     <aside className="legend">
       <p className="legend-title">Legenda da Situação</p>
+      {windowDays ? <p className="faint">Calculada com os últimos {windowDays} dias (inclui hoje), seja qual for o período escolhido.</p> : null}
       {max ? <p className="faint">CPA máximo: {money(max, true)} (acima disso, cada venda dá prejuízo)</p> : null}
       <ul>
         {ORDER.map((o) => {
@@ -70,6 +78,38 @@ export default function SituationLegend({
               </div>
               <p className="legend-what">{meaning[o.key].what}</p>
               <p className="legend-action">→ {meaning[o.key].action}</p>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="legend-title" style={{ marginTop: 12 }}>Ciclo de escala (orçamento)</p>
+      <p className="faint">
+        Quando o orçamento do conjunto ou da campanha sobe, o painel compara o resultado depois do aumento com o de antes.
+      </p>
+      <ul>
+        {SCALE_ORDER.map((k) => {
+          const n = scaleCount.get(k) ?? 0;
+          const info = SCALE_LABEL[k];
+          const what: Record<ScaleStatus, string> = {
+            aguarde: `Orçamento subiu há menos de ${settings.scale_wait_hours} h.`,
+            pode_subir: `Depois do aumento: ROI a partir de ${settings.roi_scale}% e CPA ${max ? `até ${money(max, true)}` : "dentro do máximo"}.`,
+            segure: `Ainda lucra, mas o ROI caiu abaixo de ${settings.roi_scale}% ou o CPA subiu mais de ${settings.scale_cpa_rise_percent}%.`,
+            volte: `Depois do aumento: CPA acima do máximo ou prejuízo.`,
+          };
+          const action: Record<ScaleStatus, string> = {
+            aguarde: info.action,
+            pode_subir: `Suba mais ~${settings.scale_step_percent}% (o valor sugerido aparece no criativo).`,
+            segure: info.action,
+            volte: info.action,
+          };
+          return (
+            <li key={k} className={n ? "" : "empty"}>
+              <div className="legend-head">
+                <span className={`pill ${info.cls}`}>{info.label}</span>
+                <span className="legend-count">{n}</span>
+              </div>
+              <p className="legend-what">{what[k]}</p>
+              <p className="legend-action">→ {action[k]}</p>
             </li>
           );
         })}

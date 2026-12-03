@@ -1,5 +1,5 @@
-import { fetchAds, fetchInsights, fetchStats7d, metaConfigFromEnv, type AdStats7d } from "./meta";
-import { saveSettings, upsertAds, upsertInsights } from "./db";
+import { fetchAds, fetchBudgets, fetchInsights, fetchStats7d, metaConfigFromEnv, type AdStats7d } from "./meta";
+import { recordBudgets, saveSettings, upsertAds, upsertInsights } from "./db";
 import { addDays, localDate } from "./period";
 
 export interface SyncResult {
@@ -30,6 +30,12 @@ export async function syncMeta(days = 3): Promise<SyncResult> {
     await upsertInsights(insights);
     const empty: AdStats7d = { reach_7d: null, frequency_7d: null, quality_ranking: null, engagement_ranking: null, conversion_ranking: null };
     await upsertAds(stats.size ? ads.map((a) => ({ ...a, ...(stats.get(a.ad_id) ?? empty) })) : ads);
+    // orçamento diário: guarda o histórico para o ciclo de escala (se falhar, não derruba a sincronização)
+    try {
+      await recordBudgets(await fetchBudgets(cfg));
+    } catch (e) {
+      console.warn("orçamentos:", e instanceof Error ? e.message : e);
+    }
     await saveSettings({ last_meta_sync_at: new Date().toISOString(), last_meta_sync_error: null });
     return { ok: true, since, until, insights: insights.length, ads: ads.length };
   } catch (e) {

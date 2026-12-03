@@ -1,10 +1,12 @@
 import * as store from "./db";
-import { demoAds, demoInsights, demoSales } from "./demo";
+import { demoAds, demoBudgets, demoInsights, demoSales } from "./demo";
 import type { AdInfo, AdInsight, Sale, Settings } from "./types";
 import type { PageInfo, ProductPage } from "./pages";
 import { DEFAULT_SETTINGS } from "./types";
 import { unitEconomics } from "./metrics";
 import { addDays, localDate } from "./period";
+import { buildDecision } from "./decision";
+import type { BudgetChange, BudgetObject } from "./scale";
 
 // Escolhe entre banco real e dados de exemplo.
 export const isDemo = store.isDemo;
@@ -65,19 +67,30 @@ export async function loadProductNames(): Promise<string[]> {
   return store.getProductNames();
 }
 
+/** Orçamentos atuais e mudanças recentes (ciclo de escala). */
+export async function loadBudgets(): Promise<{ budgets: BudgetObject[]; changes: BudgetChange[] }> {
+  return isDemo() ? demoBudgets() : store.getBudgets();
+}
+
 export async function loadAll(since: string, until: string) {
   const today = localDate(new Date());
   const econSince = addDays(today, -29);
-  // economia por venda (CPA máximo etc.) sempre dos últimos 30 dias, para não oscilar com o filtro
-  const [sales, insights, ads, rawSettings, salesEcon] = await Promise.all([
+  // dados recentes (35 dias) para CPA máximo, Situação na janela fixa e ciclo de escala
+  const recentSince = addDays(today, -34);
+  const covers = since <= recentSince && until >= today;
+  const [sales, insights, ads, rawSettings, recentSalesQ, recentInsQ, budgetData] = await Promise.all([
     loadSales(since, until),
     loadInsights(since, until),
     loadAds(),
     loadSettings(),
-    since <= econSince && until >= today ? Promise.resolve(null) : loadSales(econSince, today),
+    covers ? Promise.resolve(null) : loadSales(recentSince, today),
+    covers ? Promise.resolve(null) : loadInsights(recentSince, today),
+    loadBudgets().catch(() => ({ budgets: [], changes: [] })),
   ]);
-  const econSales = salesEcon ?? sales.filter((s) => localDate(s.created_at) >= econSince);
-  const economics = unitEconomics(econSales, rawSettings);
+  const recentSales = recentSalesQ ?? sales.filter((s) => localDate(s.created_at) >= recentSince);
+  const recentIns = recentInsQ ?? insights.filter((i) => i.date >= recentSince);
+  const economics = unitEconomics(recentSales.filter((s) => localDate(s.created_at) >= econSince), rawSettings);
   const settings = { ...rawSettings, max_cpa: economics.max_cpa };
-  return { sales, insights, ads, settings, economics };
+  const decision = buildDecision(ads, recentIns, recentSales, budgetData.budgets, budgetData.changes, settings);
+  return { sales, insights, ads, settings, economics, decision };
 }

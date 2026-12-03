@@ -194,6 +194,25 @@ export default async function ConfigPage({ searchParams }: PageProps<"/configura
             <input type="number" step="0.1" min="0" name="frequency_alert" defaultValue={settings.frequency_alert} />
             <span className="hint">Frequência = quantas vezes, em média, cada pessoa viu o anúncio nos últimos 7 dias. Sugestão: <b>3</b>. Use 0 para desligar.</span>
           </label>
+          <label className="field">Situação: janela de dias
+            <input type="number" step="1" min="1" max="14" name="decision_window_days" defaultValue={settings.decision_window_days} />
+            <span className="hint">
+              A etiqueta usa sempre os últimos N dias (inclui hoje), seja qual for o período escolhido na tela. Evita que um criativo
+              bom vire &quot;Aprendendo&quot; só porque o dia começou. Sugestão: <b>3</b>.
+            </span>
+          </label>
+          <label className="field">Escala: esperar depois de aumentar (horas)
+            <input type="number" step="1" min="0" name="scale_wait_hours" defaultValue={settings.scale_wait_hours} />
+            <span className="hint">Depois de subir o orçamento, o criativo fica como &quot;Escalando · aguarde&quot; por esse tempo. Sugestão: <b>48</b>.</span>
+          </label>
+          <label className="field">Escala: aumento sugerido (%)
+            <input type="number" step="1" min="1" name="scale_step_percent" defaultValue={settings.scale_step_percent} />
+            <span className="hint">Quanto subir quando aparecer &quot;Escalando · pode subir&quot;. Sugestão: <b>20</b>.</span>
+          </label>
+          <label className="field">Escala: alta de CPA tolerada (%)
+            <input type="number" step="1" min="0" name="scale_cpa_rise_percent" defaultValue={settings.scale_cpa_rise_percent} />
+            <span className="hint">Se depois do aumento o CPA subir mais que isso em relação a antes, aparece &quot;Segure o orçamento&quot;. Sugestão: <b>20</b>.</span>
+          </label>
           <label className="field">Só julgar depois de gastar (R$)
             <input type="number" step="1" min="0" name="min_spend_to_judge" defaultValue={settings.min_spend_to_judge} />
             <span className="hint">

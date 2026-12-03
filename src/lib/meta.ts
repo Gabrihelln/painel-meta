@@ -191,3 +191,19 @@ export async function fetchStats7d(cfg: MetaConfig): Promise<Map<string, AdStats
   }
   return out;
 }
+
+/** Orçamento diário atual de conjuntos (ABO) e campanhas (CBO). Valores do Meta vêm em centavos. */
+export async function fetchBudgets(cfg: MetaConfig): Promise<import("./scale").BudgetObject[]> {
+  const out: import("./scale").BudgetObject[] = [];
+  const toReais = (v: unknown) => (v != null && v !== "" ? Math.round(Number(v)) / 100 : null);
+  for (const acc of cfg.accounts) {
+    const q = (fields: string) => new URLSearchParams({ fields, limit: "500", access_token: cfg.token });
+    const [sets, camps] = await Promise.all([
+      getAllPages(`https://graph.facebook.com/${cfg.version}/${acc}/adsets?${q("id,name,daily_budget")}`, cfg.token),
+      getAllPages(`https://graph.facebook.com/${cfg.version}/${acc}/campaigns?${q("id,name,daily_budget")}`, cfg.token),
+    ]);
+    for (const x of sets) out.push({ object_id: String(x.id), level: "adset", name: x.name ?? null, budget: toReais(x.daily_budget) });
+    for (const x of camps) out.push({ object_id: String(x.id), level: "campaign", name: x.name ?? null, budget: toReais(x.daily_budget) });
+  }
+  return out;
+}

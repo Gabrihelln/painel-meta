@@ -97,6 +97,31 @@ create table if not exists product_pages (
 alter table pages enable row level security;
 alter table product_pages enable row level security;
 
+-- Atualização (dez/2026): ciclo de escala (histórico de orçamento) e janela da Situação.
+create table if not exists budget_state (
+  object_id   text primary key,               -- id do conjunto (ABO) ou da campanha (CBO)
+  level       text not null,                  -- adset | campaign
+  name        text,
+  budget      numeric(12,2),                  -- orçamento diário atual (R$)
+  updated_at  timestamptz not null default now()
+);
+create table if not exists budget_changes (
+  id          bigint generated always as identity primary key,
+  object_id   text not null,
+  level       text not null,
+  name        text,
+  changed_at  timestamptz not null default now(),
+  old_budget  numeric(12,2),
+  new_budget  numeric(12,2)
+);
+create index if not exists budget_changes_obj_idx on budget_changes (object_id, changed_at);
+alter table budget_state enable row level security;
+alter table budget_changes enable row level security;
+alter table settings add column if not exists decision_window_days integer not null default 3;
+alter table settings add column if not exists scale_wait_hours integer not null default 48;
+alter table settings add column if not exists scale_step_percent numeric(5,2) not null default 20;
+alter table settings add column if not exists scale_cpa_rise_percent numeric(5,2) not null default 20;
+
 -- Atualização (dez/2026): retenção de vídeo, compras do Meta, frequência, rankings e novas regras.
 alter table ad_insights add column if not exists video_p25 integer not null default 0;
 alter table ad_insights add column if not exists video_p50 integer not null default 0;

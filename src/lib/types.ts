@@ -91,6 +91,14 @@ export interface Settings {
   min_sales_to_scale: number;
   /** Frequência (7 dias) a partir da qual o criativo aparece como "Saturando". */
   frequency_alert: number;
+  /** Dias usados para calcular a Situação (janela fixa, independente do filtro de período). */
+  decision_window_days: number;
+  /** Horas de espera depois de aumentar o orçamento antes de julgar. */
+  scale_wait_hours: number;
+  /** Aumento sugerido de orçamento (%). */
+  scale_step_percent: number;
+  /** Quanto o CPA pode subir (%) depois do aumento antes de "Segure o orçamento". */
+  scale_cpa_rise_percent: number;
   last_meta_sync_at: string | null;
   last_meta_sync_error: string | null;
   /** CPA máximo (calculado, não é salvo): acima disso cada venda dá prejuízo. */
@@ -107,6 +115,10 @@ export const DEFAULT_SETTINGS: Settings = {
   roi_scale: 100,
   min_sales_to_scale: 3,
   frequency_alert: 3,
+  decision_window_days: 3,
+  scale_wait_hours: 48,
+  scale_step_percent: 20,
+  scale_cpa_rise_percent: 20,
   last_meta_sync_at: null,
   last_meta_sync_error: null,
 };

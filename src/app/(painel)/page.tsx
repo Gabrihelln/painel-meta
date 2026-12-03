@@ -6,6 +6,7 @@ import StatusFilter, { parseMostrar } from "@/components/StatusFilter";
 import RefreshButton from "@/components/RefreshButton";
 import ProfitChart from "@/components/ProfitChart";
 import { loadAll } from "@/lib/data";
+import { applyDecision } from "@/lib/decision";
 import { changePct, dateTimeBR, money, num, pct, ratio } from "@/lib/format";
 import { groupBy, summarize } from "@/lib/metrics";
 import { ALL_SINCE, addDays, daysBetween, localDate, parsePeriod, previousRange, sameTimeYesterdayMs } from "@/lib/period";
@@ -14,6 +15,8 @@ import { requireSession } from "@/lib/session";
 const RESUMO_COLS: Col[] = [
   { key: "name", label: "Criativo", format: "name" },
   { key: "ad_status", label: "Status", format: "adstatus" },
+  { key: "situation", label: "Situação", format: "situation" },
+  { key: "scale_status", label: "Escala", format: "scale" },
   { key: "spend", label: "Gasto", format: "money" },
   { key: "sales", label: "Vendas", format: "int" },
   { key: "revenue", label: "Faturamento", format: "money" },
@@ -21,7 +24,6 @@ const RESUMO_COLS: Col[] = [
   { key: "profit", label: "Lucro", format: "profit" },
   { key: "cpa", label: "CPA", format: "cpa" },
   { key: "ctr", label: "CTR", format: "pct" },
-  { key: "situation", label: "Situação", format: "situation" },
 ];
 
 function Change({ now, before, invert = false, label = "vs período anterior" }: { now: number; before: number | undefined; invert?: boolean; label?: string }) {
@@ -48,7 +50,7 @@ export default async function ResumoPage({ searchParams }: PageProps<"/">) {
   const minChartSince = addDays(range.until, -6);
   const fetchSince = isAll ? ALL_SINCE : [prev!.since, range.since, minChartSince].sort()[0];
 
-  const { sales, insights, ads, settings, economics } = await loadAll(fetchSince, range.until);
+  const { sales, insights, ads, settings, economics, decision } = await loadAll(fetchSince, range.until);
   const inRange = (d: string, a: string, b: string) => d >= a && d <= b;
   const curSales = sales.filter((s) => inRange(localDate(s.created_at), range.since, range.until));
   const curIns = insights.filter((i) => inRange(i.date, range.since, range.until));
@@ -71,7 +73,7 @@ export default async function ResumoPage({ searchParams }: PageProps<"/">) {
   const refunds = curSales.filter((s) => s.status === "refunded" || s.status === "chargedback").length;
   const untracked = curSales.filter((s) => s.status === "paid" && !s.ad_id).length;
 
-  const allCreatives = groupBy("anuncio", curIns, curSales, ads, settings);
+  const allCreatives = applyDecision(groupBy("anuncio", curIns, curSales, ads, settings), "anuncio", decision);
   const creatives = allCreatives.filter((r) => r.spend > 0);
   // tabela do Resumo: criativos com gasto ou venda no período
   const mostrar = parseMostrar(sp.mostrar);
@@ -213,7 +215,7 @@ export default async function ResumoPage({ searchParams }: PageProps<"/">) {
               emptyText={mostrar === "ativos" ? "Nenhum criativo ativo com gasto ou venda neste período." : "Nenhum anúncio com gasto ou venda neste período."}
             />
           </div>
-          <SituationLegend rows={creativeRows} settings={settings} />
+          <SituationLegend rows={creativeRows} settings={settings} windowDays={decision.windowDays} />
         </div>
       </div>
 

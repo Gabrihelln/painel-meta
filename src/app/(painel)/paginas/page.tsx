@@ -4,6 +4,7 @@ import PeriodTabs from "@/components/PeriodTabs";
 import ProfitChart from "@/components/ProfitChart";
 import StatusFilter, { parseMostrar } from "@/components/StatusFilter";
 import { loadAll, loadPagesData } from "@/lib/data";
+import { applyDecision } from "@/lib/decision";
 import { money, num, pct, ratio } from "@/lib/format";
 import { groupBy, summarize } from "@/lib/metrics";
 import { NO_PAGE, buildResolver, groupByPage, prettyUrl } from "@/lib/pages";
@@ -36,13 +37,14 @@ const CAMP_COLS: Col[] = [
 const AD_COLS: Col[] = [
   { key: "name", label: "Criativo", format: "name" },
   { key: "ad_status", label: "Status", format: "adstatus" },
+  { key: "situation", label: "Situação", format: "situation" },
+  { key: "scale_status", label: "Escala", format: "scale" },
   { key: "spend", label: "Gasto", format: "money" },
   { key: "sales", label: "Vendas", format: "int" },
   { key: "revenue", label: "Faturamento", format: "money" },
   { key: "roas", label: "ROAS", format: "ratio" },
   { key: "profit", label: "Lucro", format: "profit" },
   { key: "ctr", label: "CTR", format: "pct" },
-  { key: "situation", label: "Situação", format: "situation" },
 ];
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -55,7 +57,7 @@ export default async function PaginasPage({ searchParams }: PageProps<"/paginas"
 
   // busca ao menos 7 dias para o gráfico do sub-resumo
   const fetchSince = [range.since, addDays(range.until, -6)].sort()[0];
-  const [{ sales, insights, ads, settings }, pagesData] = await Promise.all([
+  const [{ sales, insights, ads, settings, decision }, pagesData] = await Promise.all([
     loadAll(fetchSince, range.until),
     loadPagesData(),
   ]);
@@ -132,9 +134,9 @@ export default async function PaginasPage({ searchParams }: PageProps<"/paginas"
   const pAds = ads.filter((a) => ofPage(a.ad_id));
   const activeAds = pAds.filter((a) => String(a.status).toUpperCase() === "ACTIVE").length;
 
-  const campaigns = groupBy("campanha", pCurIns, pCurSales, pAds, settings);
+  const campaigns = applyDecision(groupBy("campanha", pCurIns, pCurSales, pAds, settings), "campanha", decision);
   const mostrar = parseMostrar(sp.mostrar);
-  const allCreatives = groupBy("anuncio", pCurIns, pCurSales, pAds, settings)
+  const allCreatives = applyDecision(groupBy("anuncio", pCurIns, pCurSales, pAds, settings), "anuncio", decision)
     .filter((r) => r.spend > 0 || r.sales > 0)
     .map((r) => ({ ...r, show_thumb: true }));
   const creatives = mostrar === "ativos" ? allCreatives.filter((r) => r.ad_status === "ativo") : allCreatives;
