@@ -348,3 +348,5 @@ input[type="date"] {
   table.t th, table.t td { padding-left: 6px; padding-right: 6px; }
   table.t td.name { max-width: 260px; }
 }
+
+.kpi .sub { display: block; }
