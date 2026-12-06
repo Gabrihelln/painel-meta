@@ -13,23 +13,95 @@ function compact(v: number): string {
 
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
-type Day = { date: string; profit: number; revenue: number; spend: number; sales: number };
+type Day = { date: string; profit: number; revenue: number; spend: number; sales: number; fees: number; taxes: number; fixed_costs: number; ad_taxes: number; impressions: number; link_clicks: number };
 
-function byMonth(days: Day[]) {
-  const map = new Map<string, { key: string; label: string; profit: number; revenue: number; spend: number; sales: number }>();
+type Bar = Omit<Day, "date"> & { key: string; label: string };
+const NUM_KEYS = ["profit", "revenue", "spend", "sales", "fees", "taxes", "fixed_costs", "ad_taxes", "impressions", "link_clicks"] as const;
+
+function byMonth(days: Day[]): Bar[] {
+  const map = new Map<string, Bar>();
   for (const d of days) {
     const key = d.date.slice(0, 7);
     let m = map.get(key);
     if (!m) {
-      m = { key, label: `${MONTHS[Number(key.slice(5, 7)) - 1]}/${key.slice(2, 4)}`, profit: 0, revenue: 0, spend: 0, sales: 0 };
+      m = { key, label: `${MONTHS[Number(key.slice(5, 7)) - 1]}/${key.slice(2, 4)}`, profit: 0, revenue: 0, spend: 0, sales: 0, fees: 0, taxes: 0, fixed_costs: 0, ad_taxes: 0, impressions: 0, link_clicks: 0 };
       map.set(key, m);
     }
-    m.profit += d.profit;
-    m.revenue += d.revenue;
-    m.spend += d.spend;
-    m.sales += d.sales;
+    for (const k of NUM_KEYS) m[k] += d[k];
   }
   return [...map.values()];
+}
+
+const WEEK = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+function rowLabel(key: string, monthly: boolean): string {
+  if (monthly) return key;
+  const d = new Date(key + "T12:00:00Z");
+  return `${WEEK[d.getUTCDay()]} ${key.slice(8, 10)}/${key.slice(5, 7)}`;
+}
+
+/** Tabela com os dados de cada dia (ou mês), do mais recente para o mais antigo. */
+function DayTable({ bars, monthly }: { bars: Bar[]; monthly: boolean }) {
+  const tot = bars.reduce(
+    (a, b) => { for (const k of NUM_KEYS) a[k] += b[k]; return a; },
+    { profit: 0, revenue: 0, spend: 0, sales: 0, fees: 0, taxes: 0, fixed_costs: 0, ad_taxes: 0, impressions: 0, link_clicks: 0 } as Record<(typeof NUM_KEYS)[number], number>,
+  );
+  const cells = (b: Record<(typeof NUM_KEYS)[number], number>) => {
+    const custo = b.spend + b.ad_taxes;
+    const roas = b.spend > 0 ? b.revenue / b.spend : null;
+    const roi = custo > 0 ? (b.profit / custo) * 100 : null;
+    const cpa = b.sales > 0 && b.spend > 0 ? b.spend / b.sales : null;
+    return (
+      <>
+        <td>{money(b.spend)}</td>
+        <td>{money(b.ad_taxes)}</td>
+        <td>{b.sales.toLocaleString("pt-BR")}</td>
+        <td>{money(b.revenue)}</td>
+        <td>{money(b.fees)}</td>
+        <td>{money(b.revenue - b.fees)}</td>
+        <td className={b.profit >= 0 ? "pos" : "neg"}>{money(b.profit)}</td>
+        <td>{roas != null ? roas.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}</td>
+        <td>{roi != null ? `${Math.round(roi).toLocaleString("pt-BR")}%` : "—"}</td>
+        <td>{cpa != null ? money(cpa, true) : "—"}</td>
+        <td>{b.link_clicks.toLocaleString("pt-BR")}</td>
+      </>
+    );
+  };
+  return (
+    <div className="table-wrap" style={{ marginTop: 16 }}>
+      <table className="t day-table">
+        <thead>
+          <tr>
+            <th className="left">{monthly ? "Mês" : "Dia"}</th>
+            <th>Gasto</th>
+            <th>Imposto anúncio</th>
+            <th>Vendas</th>
+            <th>Faturamento</th>
+            <th>Taxas</th>
+            <th>Recebido</th>
+            <th>Lucro</th>
+            <th>ROAS</th>
+            <th>ROI</th>
+            <th>CPA</th>
+            <th>Cliques</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...bars].reverse().map((b) => (
+            <tr key={b.key}>
+              <td className="left">{rowLabel(b.key, monthly)}</td>
+              {cells(b)}
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td className="left">Total</td>
+            {cells(tot)}
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
 }
 
 /**
@@ -109,6 +181,7 @@ export default function ProfitChart({
           </span>
         ))}
       </div>
+      <DayTable bars={bars} monthly={monthly} />
     </div>
   );
 }

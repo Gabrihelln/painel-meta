@@ -329,6 +329,10 @@ export function profitByDay(days: string[], insights: AdInsight[], sales: Sale[]
   }
   return days.map((d) => {
     const t = finish(map.get(d)!);
-    return { date: d, profit: t.profit, revenue: t.revenue, spend: t.spend, sales: t.sales };
+    return {
+      date: d, profit: t.profit, revenue: t.revenue, spend: t.spend, sales: t.sales,
+      fees: t.fees, taxes: t.taxes, fixed_costs: t.fixed_costs, ad_taxes: t.ad_taxes,
+      impressions: t.impressions, link_clicks: t.link_clicks,
+    };
   });
 }

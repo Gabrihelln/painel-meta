@@ -178,6 +178,16 @@ export default async function ConfigPage({ searchParams }: PageProps<"/configura
             <li><span className="pill green">Escalar</span> ROI a partir de {settings.roi_scale}%, pelo menos {settings.min_sales_to_scale} vendas e CPA dentro do máximo. Senão, <span className="pill green">Bom</span>.</li>
           </ol>
           <p className="faint">
+            A Situação usa sempre os últimos {settings.decision_window_days} dias (inclui hoje), seja qual for o período escolhido na tela.
+          </p>
+          <p><strong>Ciclo de escala (coluna Escala)</strong>: quando o orçamento da campanha ou do conjunto sobe, o painel compara o resultado depois do aumento com o de antes.</p>
+          <ol className="rules">
+            <li><span className="pill blue">Escalando · aguarde</span> orçamento subiu há menos de {settings.scale_wait_hours} h → não mexa.</li>
+            <li><span className="pill green">Escalando · pode subir</span> depois do aumento, ROI a partir de {settings.roi_scale}% e CPA dentro do máximo → suba ~{settings.scale_step_percent}% (o valor sugerido aparece no criativo).</li>
+            <li><span className="pill amber">Segure o orçamento</span> ainda lucra, mas o ROI caiu abaixo de {settings.roi_scale}% ou o CPA subiu mais de {settings.scale_cpa_rise_percent}% → mantenha o orçamento.</li>
+            <li><span className="pill red">Volte o orçamento</span> CPA acima do máximo ou prejuízo depois do aumento → volte ao orçamento anterior.</li>
+          </ol>
+          <p className="faint">
             Base: práticas comuns de gestores de tráfego (cortar com ~1,5–2× o CPA máximo, ou ~3× sem nenhuma venda; escalar só
             com volume e CPA estável; frequência acima de ~3 como sinal de saturação). São pontos de partida: ajuste aos seus números.
           </p>

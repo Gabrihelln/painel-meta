@@ -1,7 +1,6 @@
 import CampaignSelect from "@/components/CampaignSelect";
 import MetricsTable, { type Col } from "@/components/MetricsTable";
 import PeriodTabs from "@/components/PeriodTabs";
-import SituationLegend from "@/components/SituationLegend";
 import StatusFilter, { parseMostrar } from "@/components/StatusFilter";
 import { loadAll } from "@/lib/data";
 import { applyDecision } from "@/lib/decision";
@@ -69,18 +68,13 @@ export default async function CriativosPage({ searchParams }: PageProps<"/criati
         <div style={{ marginBottom: 10 }}>
           <StatusFilter href={baseHref} current={mostrar} activeCount={activeCount} totalCount={allRows.length} />
         </div>
-        <div className="with-legend">
-          <div className="with-legend-main">
-            <MetricsTable
-              columns={COLS}
-              rows={rows}
-              totals={totals}
-              funnel
-              emptyText={mostrar === "ativos" ? "Nenhum criativo ativo com dados neste período." : "Nenhum criativo com dados neste período."}
-            />
-          </div>
-          <SituationLegend rows={rows} settings={settings} windowDays={decision.windowDays} />
-        </div>
+        <MetricsTable
+          columns={COLS}
+          rows={rows}
+          totals={totals}
+          funnel
+          emptyText={mostrar === "ativos" ? "Nenhum criativo ativo com dados neste período." : "Nenhum criativo com dados neste período."}
+        />
       </div>
       <p className="faint">
         Vendas e faturamento vêm da Wiapy (vendas reais), ligadas ao criativo pela UTM. Gasto, CTR, CPM, retenção e status vêm do Meta (atualizados a cada 15 minutos).
