@@ -332,7 +332,7 @@ describe("Kiwify", () => {
     expect(r.sale.amount_cents).toBe(3990);
     expect(r.sale.fee_cents).toBe(390); // 3990 − 3600 que cai para você
     expect(r.sale.ad_id).toBe("120248290006960658");
-    expect(r.sale.created_at).toBe("2026-12-06T17:30:00.000Z"); // 14h30 de Brasília
+    expect(r.sale.created_at).toBe("2026-12-06T14:30:00.000Z"); // a Kiwify manda em UTC, sem fuso
   });
 
   it("aceita pedido dentro de 'order', Pix pendente e valores em reais", async () => {

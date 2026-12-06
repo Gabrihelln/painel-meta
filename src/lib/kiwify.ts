@@ -24,13 +24,16 @@ function cents(v: unknown): number | null {
   return Number.isFinite(n) ? Math.round(n * 100) : null;
 }
 
-/** Datas da Kiwify podem vir sem fuso ("2026-12-06 14:30"): nesse caso, horário de Brasília. */
+/**
+ * Datas da Kiwify vêm sem fuso ("2026-12-06 14:03"), mas em UTC: conferido num aviso real
+ * (criado "14:03" e recebido às 11h03 de Brasília). Sem fuso → UTC.
+ */
 function iso(v: unknown): string | null {
   const s = str(v);
   if (!s) return null;
   if (/[zZ]|[+-]\d{2}:?\d{2}$/.test(s)) return new Date(s).toISOString();
   const m = s.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})?/);
-  if (m) return new Date(`${m[1]}T${m[2]}${m[3] ?? ":00"}-03:00`).toISOString();
+  if (m) return new Date(`${m[1]}T${m[2]}${m[3] ?? ":00"}Z`).toISOString();
   const d = new Date(s);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
