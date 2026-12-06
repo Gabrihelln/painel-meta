@@ -7,6 +7,8 @@ export type SaleStatus =
 
 export interface Sale {
   id: string;
+  /** Plataforma da venda: wiapy (padrão) ou kiwify. */
+  platform?: string | null;
   status: SaleStatus | string;
   payment_method: string | null;
   payment_type: string | null;

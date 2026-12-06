@@ -53,9 +53,25 @@ async function selectAll<T>(build: (from: number, to: number) => PromiseLike<{ d
   return out;
 }
 
+let salesHavePlatform: boolean | null = null;
+
 export async function getSales(since: string, until: string): Promise<Sale[]> {
   const start = startOfLocalDayUtc(since);
   const end = startOfLocalDayUtc(addDays(until, 1));
+  if (salesHavePlatform !== false) {
+    try {
+      const rows = await selectAll<Sale>((a, b) =>
+        db().from("sales").select(SALE_COLUMNS + ",platform").gte("created_at", start).lt("created_at", end)
+          .order("created_at", { ascending: false }).range(a, b),
+      );
+      salesHavePlatform = true;
+      return rows;
+    } catch (e) {
+      // banco ainda sem a coluna "platform" (falta rodar o supabase/schema.sql)
+      if (!(e instanceof Error && /platform/.test(e.message))) throw e;
+      salesHavePlatform = false;
+    }
+  }
   return selectAll<Sale>((a, b) =>
     db().from("sales").select(SALE_COLUMNS).gte("created_at", start).lt("created_at", end)
       .order("created_at", { ascending: false }).range(a, b),
@@ -107,7 +123,12 @@ export async function upsertSale(sale: Sale, raw: unknown): Promise<"inserted" |
   const { data: existing, error: e1 } = await db().from("sales").select("updated_at").eq("id", sale.id).maybeSingle();
   if (e1) throw new Error(`Supabase: ${e1.message}`);
   if (existing && Date.parse(existing.updated_at) > Date.parse(sale.updated_at)) return "stale";
-  const { error } = await db().from("sales").upsert({ ...sale, raw, received_at: new Date().toISOString() });
+  const row: Record<string, unknown> = { ...sale, raw, received_at: new Date().toISOString() };
+  let { error } = await db().from("sales").upsert(row);
+  if (error && /platform/.test(error.message)) {
+    delete row.platform; // banco ainda sem a coluna: grava sem ela
+    ({ error } = await db().from("sales").upsert(row));
+  }
   if (error) throw new Error(`Supabase: ${error.message}`);
   return existing ? "updated" : "inserted";
 }

@@ -21,6 +21,13 @@ const METODOS = [
   { key: "boleto", label: "Boleto" },
 ];
 
+const PLATAFORMAS = [
+  { key: "todas", label: "Todas as plataformas" },
+  { key: "wiapy", label: "Wiapy" },
+  { key: "kiwify", label: "Kiwify" },
+];
+const plat = (s: { platform?: string | null }) => s.platform || "wiapy";
+
 const PILL: Record<string, string> = {
   paid: "green",
   unpaid: "amber",
@@ -39,19 +46,28 @@ export default async function VendasPage({ searchParams }: PageProps<"/vendas">)
   const filter = FILTERS.find((f) => f.key === fKey) ?? FILTERS[0];
   const mKey = (Array.isArray(sp.metodo) ? sp.metodo[0] : sp.metodo) ?? "todos";
   const metodo = METODOS.find((m) => m.key === mKey) ?? METODOS[0];
+  const pKey = (Array.isArray(sp.plataforma) ? sp.plataforma[0] : sp.plataforma) ?? "todas";
+  const plataforma = PLATAFORMAS.find((p) => p.key === pKey) ?? PLATAFORMAS[0];
 
   const { sales, insights, ads } = await loadAll(range.since, range.until);
   const adName = new Map<string, string>();
   for (const a of ads) if (a.ad_name) adName.set(a.ad_id, a.ad_name);
   for (const i of insights) if (i.ad_name) adName.set(i.ad_id, i.ad_name);
 
-  const byMethod = (s: { payment_method: string | null }) => metodo.key === "todos" || s.payment_method === metodo.key;
+  const byPlatform = (s: { platform?: string | null }) => plataforma.key === "todas" || plat(s) === plataforma.key;
+  const byMethod = (s: { payment_method: string | null; platform?: string | null }) =>
+    (metodo.key === "todos" || s.payment_method === metodo.key) && byPlatform(s);
+  const hasKiwify = sales.some((s) => plat(s) === "kiwify");
+  const porPlataforma = PLATAFORMAS.slice(1).map((p) => {
+    const pagas = sales.filter((s) => s.status === "paid" && plat(s) === p.key);
+    return { ...p, vendas: pagas.length, valor: pagas.reduce((a, s) => a + s.amount_cents, 0) / 100, liquido: pagas.reduce((a, s) => a + s.amount_cents - s.fee_cents, 0) / 100 };
+  });
   const counts = Object.fromEntries(FILTERS.map((f) => [f.key, sales.filter((s) => f.match(s.status) && byMethod(s)).length]));
   const list = sales.filter((s) => filter.match(s.status) && byMethod(s));
   // resumo das vendas pagas por forma de pagamento
   const resumo = METODOS.slice(1).map((m) => {
-    const pagas = sales.filter((s) => s.status === "paid" && s.payment_method === m.key);
-    const geradas = sales.filter((s) => s.payment_method === m.key && (s.status === "paid" || s.status === "unpaid" || s.status === "credit_card_declined"));
+    const pagas = sales.filter((s) => s.status === "paid" && s.payment_method === m.key && byPlatform(s));
+    const geradas = sales.filter((s) => s.payment_method === m.key && byPlatform(s) && (s.status === "paid" || s.status === "unpaid" || s.status === "credit_card_declined"));
     return {
       ...m,
       vendas: pagas.length,
@@ -61,14 +77,26 @@ export default async function VendasPage({ searchParams }: PageProps<"/vendas">)
     };
   });
   const totalPagas = resumo.reduce((a, r) => a + r.vendas, 0);
-  const qs = (status: string, met: string) => `/vendas?${range.query}&status=${status}${met !== "todos" ? `&metodo=${met}` : ""}`;
+  const qs = (status: string, met: string, pl: string = plataforma.key) =>
+    `/vendas?${range.query}&status=${status}${met !== "todos" ? `&metodo=${met}` : ""}${pl !== "todas" ? `&plataforma=${pl}` : ""}`;
   const multiDay = range.since !== range.until;
 
   return (
     <div className="stack">
       <div className="row-between">
-        <PeriodTabs range={range} base="/vendas" keep={{ status: fKey, metodo: metodo.key !== "todos" ? metodo.key : undefined }} />
+        <PeriodTabs range={range} base="/vendas" keep={{ status: fKey, metodo: metodo.key !== "todos" ? metodo.key : undefined, plataforma: plataforma.key !== "todas" ? plataforma.key : undefined }} />
       </div>
+      {hasKiwify ? (
+        <div className="kpis">
+          {porPlataforma.map((p) => (
+            <div className="kpi" key={p.key}>
+              <p className="lb">Vendas pagas na {p.label}</p>
+              <p className="vl">{num(p.vendas)}</p>
+              <span className="sub">{money(p.valor)} bruto · {money(p.liquido)} líquido</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
       <div className="kpis">
         {resumo.filter((r) => r.key !== "boleto" || r.vendas > 0).map((r) => (
           <div className="kpi" key={r.key}>
@@ -90,12 +118,21 @@ export default async function VendasPage({ searchParams }: PageProps<"/vendas">)
             </Link>
           ))}
         </div>
-        <div className="tabs small-tabs" style={{ marginBottom: 10 }}>
-          {METODOS.map((m) => (
-            <Link key={m.key} href={qs(filter.key, m.key)} className={m.key === metodo.key ? "on" : ""}>
-              {m.label}
-            </Link>
-          ))}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+          <div className="tabs small-tabs">
+            {METODOS.map((m) => (
+              <Link key={m.key} href={qs(filter.key, m.key)} className={m.key === metodo.key ? "on" : ""}>
+                {m.label}
+              </Link>
+            ))}
+          </div>
+          <div className="tabs small-tabs">
+            {PLATAFORMAS.map((p) => (
+              <Link key={p.key} href={qs(filter.key, metodo.key, p.key)} className={p.key === plataforma.key ? "on" : ""}>
+                {p.label}
+              </Link>
+            ))}
+          </div>
         </div>
         {list.length === 0 ? (
           <p className="muted small" style={{ padding: "12px 0" }}>Nenhuma venda neste filtro.</p>
@@ -131,6 +168,7 @@ export default async function VendasPage({ searchParams }: PageProps<"/vendas">)
                         {STATUS_LABEL[s.status] ?? s.status}
                         {s.payment_method ? ` · ${METHOD_LABEL[s.payment_method] ?? s.payment_method}` : ""}
                       </span>
+                      <span className="sub-name">{plat(s) === "kiwify" ? "Kiwify" : "Wiapy"}</span>
                     </td>
                   </tr>
                 ))}

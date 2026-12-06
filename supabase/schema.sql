@@ -97,6 +97,10 @@ create table if not exists product_pages (
 alter table pages enable row level security;
 alter table product_pages enable row level security;
 
+-- Atualização (dez/2026): vendas da Kiwify (plataforma de cada venda).
+alter table sales add column if not exists platform text not null default 'wiapy';
+create index if not exists sales_platform_idx on sales (platform);
+
 -- Atualização (dez/2026): ciclo de escala (histórico de orçamento) e janela da Situação.
 create table if not exists budget_state (
   object_id   text primary key,               -- id do conjunto (ABO) ou da campanha (CBO)

@@ -48,6 +48,7 @@ export function parseWiapyPayload(body: any): ParseResult {
 
   const sale: Sale = {
     id,
+    platform: "wiapy",
     status: str(p.status) ?? "unpaid",
     payment_method: str(p.payment_method),
     payment_type: str(p.type),

@@ -71,6 +71,8 @@ export default async function ResumoPage({ searchParams }: PageProps<"/">) {
   const pending = curSales.filter((s) => s.status === "unpaid");
   const paidBy = { pix: 0, credit_card: 0, boleto: 0 } as Record<string, number>;
   for (const s of curSales) if (s.status === "paid") paidBy[s.payment_method ?? "outro"] = (paidBy[s.payment_method ?? "outro"] ?? 0) + 1;
+  const paidPlat = { wiapy: 0, kiwify: 0 } as Record<string, number>;
+  for (const s of curSales) if (s.status === "paid") paidPlat[s.platform || "wiapy"] = (paidPlat[s.platform || "wiapy"] ?? 0) + 1;
   const pendingValue = pending.reduce((a, s) => a + s.amount_cents / 100, 0);
   const refunds = curSales.filter((s) => s.status === "refunded" || s.status === "chargedback").length;
   const untracked = curSales.filter((s) => s.status === "paid" && !s.ad_id).length;
@@ -166,6 +168,7 @@ export default async function ResumoPage({ searchParams }: PageProps<"/">) {
           <span className="sub">
             Pix {num(paidBy.pix)} · Cartão {num(paidBy.credit_card)}{paidBy.boleto ? ` · Boleto ${num(paidBy.boleto)}` : ""}
           </span>
+          {paidPlat.kiwify ? <span className="sub">Wiapy {num(paidPlat.wiapy)} · Kiwify {num(paidPlat.kiwify)}</span> : null}
           <span className="sub">CPA {money(cur.cpa, true)}{refunds ? ` · ${refunds} reembolso${refunds > 1 ? "s" : ""}` : ""}</span>
         </div>
         <div className="kpi">

@@ -1,15 +1,15 @@
 /*
  * Repassa as UTMs da página de vendas para os links do checkout Wiapy.
  * Uso: <script src="https://SEU-PAINEL.vercel.app/utm.js" defer></script>
- * Opcional: data-dominios="wiapy,pay.meusite.com" para dizer quais links são de checkout
- * (padrão: qualquer link que contenha "wiapy").
+ * Opcional: data-dominios="wiapy,kiwify,pay.meusite.com" para dizer quais links são de checkout
+ * (padrão: qualquer link que contenha "wiapy" ou "kiwify").
  */
 (function () {
   var KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid"];
   var STORE = "painel_utms";
   var DAYS = 30;
   var me = document.currentScript;
-  var domains = ((me && me.getAttribute("data-dominios")) || "wiapy")
+  var domains = ((me && me.getAttribute("data-dominios")) || "wiapy,kiwify")
     .split(",").map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
 
   function read() {

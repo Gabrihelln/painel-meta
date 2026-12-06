@@ -21,7 +21,7 @@ export default async function ConfigPage({ searchParams }: PageProps<"/configura
   const sales = await loadSales(addDays(today, -6), today);
   const paid = sales.filter((s) => s.status === "paid");
   const coverage = paid.length ? (paid.filter((s) => s.ad_id).length / paid.length) * 100 : null;
-  const lastSale = sales[0];
+  const lastSale = sales.find((s) => (s.platform || "wiapy") === "wiapy");
 
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "seu-projeto.vercel.app";
@@ -54,6 +54,8 @@ export default async function ConfigPage({ searchParams }: PageProps<"/configura
   const meta = metaConfigFromEnv();
   const demo = isDemo();
   const webhookTokenSet = Boolean(process.env.WIAPY_WEBHOOK_TOKEN);
+  const kiwifyTokenSet = Boolean(process.env.KIWIFY_WEBHOOK_TOKEN);
+  const lastKiwify = sales.find((s) => s.platform === "kiwify");
 
   return (
     <div className="stack">
@@ -80,6 +82,13 @@ export default async function ConfigPage({ searchParams }: PageProps<"/configura
             {demo ? <Status ok={false}>Banco não configurado (modo demonstração)</Status>
               : !webhookTokenSet ? <Status ok={false}>Falta a variável WIAPY_WEBHOOK_TOKEN</Status>
               : lastSale ? <Status ok>Recebendo · última venda {dateTimeBR(lastSale.received_at ?? lastSale.created_at)}</Status>
+              : <Status ok warn>Pronto, aguardando a primeira venda</Status>}
+          </div>
+          <div>
+            <p className="muted small">Webhook Kiwify</p>
+            {demo ? <Status ok={false}>Banco não configurado (modo demonstração)</Status>
+              : !kiwifyTokenSet ? <Status ok={false} warn>Falta a variável KIWIFY_WEBHOOK_TOKEN (só se você vende pela Kiwify)</Status>
+              : lastKiwify ? <Status ok>Recebendo · última venda {dateTimeBR(lastKiwify.received_at ?? lastKiwify.created_at)}</Status>
               : <Status ok warn>Pronto, aguardando a primeira venda</Status>}
           </div>
           <div>
@@ -306,11 +315,19 @@ export default async function ConfigPage({ searchParams }: PageProps<"/configura
             <p className="faint" style={{ marginTop: 4 }}>No campo de token da Wiapy, use o mesmo valor da variável WIAPY_WEBHOOK_TOKEN.</p>
           </div>
           <div>
+            <p className="muted small">URL do webhook da Kiwify (Kiwify &gt; Apps &gt; Webhooks &gt; Criar webhook)</p>
+            <code className="code">{origin}/api/webhooks/kiwify</code>
+            <p className="faint" style={{ marginTop: 4 }}>
+              Copie o token que a Kiwify mostrar e cadastre na Vercel como KIWIFY_WEBHOOK_TOKEN (depois, Redeploy). Marque os
+              eventos: compra aprovada, Pix gerado, boleto gerado, compra recusada, reembolso e chargeback.
+            </p>
+          </div>
+          <div>
             <p className="muted small">Parâmetros de URL dos anúncios (Meta &gt; anúncio &gt; Rastreamento &gt; Parâmetros de URL)</p>
             <code className="code">utm_source=meta&amp;utm_medium=paid&amp;utm_campaign={"{{campaign.name}}"}&amp;utm_term={"{{adset.name}}"}&amp;utm_content={"{{ad.id}}"}</code>
           </div>
           <div>
-            <p className="muted small">Script da página de vendas (cole antes de &lt;/body&gt;) — repassa as UTMs para o link do checkout</p>
+            <p className="muted small">Script da página de vendas (cole antes de &lt;/body&gt;) — repassa as UTMs para os links do checkout (Wiapy e Kiwify)</p>
             <code className="code">{`<script src="${origin}/utm.js" defer></script>`}</code>
           </div>
         </div>

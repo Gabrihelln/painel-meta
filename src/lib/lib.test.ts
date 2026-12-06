@@ -310,3 +310,51 @@ describe("ciclo de escala e janela da Situação", () => {
     expect(d.situations.anuncio.get("a1")).toBe("escalar");
   });
 });
+
+describe("Kiwify", () => {
+  const exemplo = {
+    order_id: "abc-123", order_status: "paid", payment_method: "credit_card", created_at: "2026-12-06 14:30",
+    approved_date: "2026-12-06 14:31", webhook_event_type: "order_approved",
+    Product: { product_id: "p1", product_name: "Decisões em Perspectiva" },
+    Customer: { full_name: "Fulano", email: "f@x.com" },
+    Commissions: { charge_amount: 3990, kiwify_fee: 390, my_commission: 3600 },
+    TrackingParameters: { utm_source: "meta", utm_content: "120248290006960658", utm_term: null },
+  };
+
+  it("lê uma venda aprovada", async () => {
+    const { parseKiwifyPayload } = await import("./kiwify");
+    const r = parseKiwifyPayload(exemplo);
+    expect(r.kind).toBe("sale");
+    if (r.kind !== "sale") return;
+    expect(r.sale.id).toBe("kw_abc-123");
+    expect(r.sale.platform).toBe("kiwify");
+    expect(r.sale.status).toBe("paid");
+    expect(r.sale.amount_cents).toBe(3990);
+    expect(r.sale.fee_cents).toBe(390); // 3990 − 3600 que cai para você
+    expect(r.sale.ad_id).toBe("120248290006960658");
+    expect(r.sale.created_at).toBe("2026-12-06T17:30:00.000Z"); // 14h30 de Brasília
+  });
+
+  it("aceita pedido dentro de 'order', Pix pendente e valores em reais", async () => {
+    const { parseKiwifyPayload } = await import("./kiwify");
+    const r = parseKiwifyPayload({ order: { ...exemplo, order_status: "waiting_payment", payment_method: "pix", Commissions: { charge_amount: "39,90", kiwify_fee: "2,50" } } });
+    if (r.kind !== "sale") throw new Error("esperava venda");
+    expect(r.sale.status).toBe("unpaid");
+    expect(r.sale.payment_method).toBe("pix");
+    expect(r.sale.amount_cents).toBe(3990);
+    expect(r.sale.fee_cents).toBe(250);
+  });
+
+  it("confere assinatura HMAC-SHA1 ou token", async () => {
+    const { checkKiwifyAuth } = await import("./kiwify");
+    const { createHmac } = await import("node:crypto");
+    process.env.KIWIFY_WEBHOOK_TOKEN = "segredo";
+    const body = JSON.stringify(exemplo);
+    const sig = createHmac("sha1", "segredo").update(body).digest("hex");
+    expect(checkKiwifyAuth(body, new URL(`https://x.com/api/webhooks/kiwify?signature=${sig}`), null)).toBe(true);
+    expect(checkKiwifyAuth(body, new URL("https://x.com/api/webhooks/kiwify?signature=errada"), null)).toBe(false);
+    expect(checkKiwifyAuth(body, new URL("https://x.com/api/webhooks/kiwify?token=segredo"), null)).toBe(true);
+    delete process.env.KIWIFY_WEBHOOK_TOKEN;
+    expect(checkKiwifyAuth(body, new URL(`https://x.com/api/webhooks/kiwify?signature=${sig}`), null)).toBe(false);
+  });
+});

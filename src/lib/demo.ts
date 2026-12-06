@@ -82,7 +82,7 @@ function build() {
         const amount = PRICE + bump;
         saleN++;
         sales.push({
-          id: `demo-${saleN}`, status, payment_method: method, payment_type: "payment",
+          id: `demo-${saleN}`, platform: saleN % 4 === 0 ? "kiwify" : "wiapy", status, payment_method: method, payment_type: "payment",
           amount_cents: amount, fee_cents: Math.round(amount * (method === "pix" ? 0.0499 : 0.0699)) + 100,
           orderbump_cents: bump, created_at: created.toISOString(), updated_at: created.toISOString(),
           customer_name: NAMES[Math.floor(r() * NAMES.length)], customer_email: null,

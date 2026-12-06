@@ -113,6 +113,16 @@ No checkout da Wiapy → **Integrações → Webhook**:
 
 Repita em cada checkout que você usa. A tela **Configurações** mostra quando a primeira venda chegar.
 
+### 5b. Webhook na Kiwify (se você também vende por lá)
+
+Na Kiwify → **Apps → Webhooks → Criar webhook**:
+
+- **URL**: `https://SEU-PROJETO.vercel.app/api/webhooks/kiwify`
+- **Eventos**: compra aprovada, Pix gerado, boleto gerado, compra recusada, reembolso e chargeback.
+- Copie o **token** que a Kiwify mostrar e cadastre na Vercel como `KIWIFY_WEBHOOK_TOKEN` (depois, **Redeploy**).
+
+As vendas da Kiwify entram junto com as da Wiapy, marcadas com a plataforma (filtro em **Vendas**). O script `utm.js` já repassa as UTMs para links da Wiapy e da Kiwify.
+
 ### 6. UTMs nos anúncios
 
 Em cada anúncio do Meta → **Rastreamento → Parâmetros de URL**, cole:
