@@ -20,6 +20,9 @@ const FAIXA_CLS: Record<string, string> = {
   "Campeã": "green", "Escalando": "green", "Validada": "blue", "Promissora": "amber", "Em teste": "gray",
 };
 
+// Ofertas antigas não têm o campo: todas vieram da biblioteca dos EUA.
+const paisDe = (o: OfertaMinerador): string => o.dados?.pais || "US";
+
 function LinkOut({ href, children }: { href?: string | null; children: React.ReactNode }) {
   if (!href) return null;
   return <a href={href} target="_blank" rel="noreferrer noopener" className="mlink">{children} ↗</a>;
@@ -39,6 +42,7 @@ export default function MineradorBoard({
   const [aba, setAba] = useState<Aba>("novas");
   const [minNota, setMinNota] = useState(0);
   const [busca, setBusca] = useState("");
+  const [pais, setPais] = useState("");
   // Ofertas analisadas (e não descartadas) já abrem com tudo à mostra; o botão recolhe ou abre.
   const [alternadas, setAlternadas] = useState<Record<string, boolean>>({});
   const [erro, setErro] = useState("");
@@ -61,6 +65,7 @@ export default function MineradorBoard({
   const lista = ofertas.filter((o) => {
     if (aba !== "todas" && estado(o) !== aba) return false;
     if (o.nota < minNota) return false;
+    if (pais && paisDe(o) !== pais) return false;
     if (busca) {
       const q = busca.toLowerCase();
       if (!JSON.stringify([o.anunciante, o.dados?.analise, o.dados?.tituloAnuncio]).toLowerCase().includes(q)) return false;
@@ -119,6 +124,11 @@ export default function MineradorBoard({
             <option value={80}>Nota 80+ (Escalando)</option>
             <option value={90}>Nota 90+ (Campeã)</option>
           </select>
+          <select value={pais} onChange={(e) => setPais(e.target.value)}>
+            <option value="">Todos os países</option>
+            <option value="US">🇺🇸 EUA</option>
+            <option value="BR">🇧🇷 Brasil</option>
+          </select>
           <input type="text" placeholder="Buscar por nome, nicho ou anunciante" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ flex: "1 1 220px" }} />
         </div>
         {erro ? <p className="err-msg" style={{ marginTop: 10 }}>{erro}</p> : null}
@@ -147,6 +157,7 @@ export default function MineradorBoard({
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <p className="oferta-nome">
                     {nome}
+                    {paisDe(o) === "BR" ? <span className="pill amber" style={{ marginLeft: 6 }}>🇧🇷 Brasil</span> : null}
                     {d.nova ? <span className="pill blue" style={{ marginLeft: 6 }}>nova</span> : null}
                     {marc[o.id] === "potencial" ? <span className="pill amber" style={{ marginLeft: 6 }}>⭐ bom potencial</span> : null}
                     {marc[o.id] === "modelada" ? <span className="pill green" style={{ marginLeft: 6 }}>✅ modelada</span> : null}
@@ -210,7 +221,7 @@ export default function MineradorBoard({
                   </div>
                   {a && !a.descartar ? (
                     <>
-                      <h3>A oferta original (EUA, em inglês)</h3>
+                      <h3>{paisDe(o) === "BR" ? "A oferta original (Brasil)" : "A oferta original (EUA, em inglês)"}</h3>
                       <ul>
                         <li><b>Nicho e formato:</b> {[a.nicho, a.tipo].filter(Boolean).join(" · ") || "—"}</li>
                         <li><b>Preço:</b> {preco || "não confirmado"}</li>
